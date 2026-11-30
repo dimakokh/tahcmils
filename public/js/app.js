@@ -6,7 +6,7 @@ import { state } from './state.js?v=26';
 import { settings, saveSettings, applyTheme } from './settings.js?v=26';
 import * as live from './live.js?v=26';
 import * as login from './pages/login.js?v=26';
-import * as dialogs from './pages/dialogs.js?v=26';
+import * as dialogs from './pages/dialogs.js?v=27';
 import * as profile from './pages/profile.js?v=26';
 import * as me from './pages/me.js?v=26';
 import * as search from './pages/search.js?v=26';
@@ -14,7 +14,7 @@ import * as settingsPage from './pages/settings.js?v=26';
 
 applyTheme();
 const root = document.getElementById('app');
-let cur = null, shell = null, view = null, coinEl = null, ghostBtn = null, coinTimer = null;
+let cur = null, shell = null, view = null, coinEl = null, ghostBtn = null, spyBtn = null, coinTimer = null;
 
 const NAV = [['/web/dialogs', 'chat', 'Диалоги'], ['/web/search', 'search', 'Поиск'], ['/web/me', 'user', 'Профиль'], ['/web/settings', 'settings', 'Настройки']];
 
@@ -25,19 +25,26 @@ async function loadCoins() {
 function markActive() {
   shell?.querySelectorAll('.rail [data-nav]').forEach(a => a.classList.toggle('on', location.pathname.startsWith(a.getAttribute('href'))));
   ghostBtn?.classList.toggle('on', settings.ghost);
+  spyBtn?.classList.toggle('on', settings.spy);
 }
 
 function ensureShell() {
   if (shell) return;
   coinEl = h('a', { href: url('/web/me'), 'data-link': true, class: 'coin', title: 'Баланс' }, icon('coin', 22), h('small', {}, state.coins));
   ghostBtn = iconButton('ghost', 'Режим призрака', () => saveSettings({ ghost: !settings.ghost }), 'ghost');
+  spyBtn = iconButton('spyTrash', 'ЛКМ: архив удалённых сообщений · ПКМ: включить или выключить Шпиона', () => bus.emit('spy:open-archive'));
+  spyBtn.classList.add('spy-trash');
+  spyBtn.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    saveSettings({ spy: !settings.spy });
+  });
   view = h('main', { class: 'view' });
   shell = h('div', { class: 'shell' },
     h('nav', { class: 'rail' }, ...NAV.map(([href, ic, t]) => {
       const a = h('a', { href: url(href), 'data-link': true, 'data-nav': true, class: 'ibtn', title: t, 'aria-label': t });
       a.append(icon(ic, 24));
       return a;
-    }), h('span', { class: 'grow' }), ghostBtn, coinEl),
+    }), h('span', { class: 'grow' }), ghostBtn, spyBtn, coinEl),
     view);
   root.replaceChildren(shell);
   loadCoins(); clearInterval(coinTimer); coinTimer = setInterval(loadCoins, 60000);

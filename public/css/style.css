@@ -49,6 +49,9 @@ h2{margin:0 0 12px;font-size:22px;letter-spacing:-.3px}h3{margin:24px 0 8px;font
 .spy-trash.on{color:var(--spy-accent-ink);background:color-mix(in srgb,var(--spy-accent-ink) 12%,transparent)}
 .spy-trash.on:hover{color:var(--spy-accent-ink);background:color-mix(in srgb,var(--spy-accent-ink) 20%,transparent)}
 .spy-trash .ico{color:inherit}
+.rail .spy-trash{color:var(--spy-accent);filter:none;opacity:1}
+.rail .spy-trash.on{color:var(--spy-accent-ink);background:color-mix(in srgb,var(--spy-accent-ink) 12%,transparent)}
+.rail .spy-trash.on:hover{background:color-mix(in srgb,var(--spy-accent-ink) 20%,transparent)}
 .hinfo{display:flex;align-items:center;gap:12px;cursor:pointer;flex:1;min-width:0}.ht{font-weight:600}.hs{color:var(--muted);font-size:12px}
 .back{display:none}.empty{margin:auto;color:var(--muted)}
 .pinbar{display:flex;gap:8px;padding:6px 14px;border-bottom:1px solid var(--line);font-size:13px;color:var(--muted);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -57,6 +60,10 @@ h2{margin:0 0 12px;font-size:22px;letter-spacing:-.3px}h3{margin:24px 0 8px;font
 .row{display:flex;position:relative}.row.mine{justify-content:flex-end}
 .bubble{position:relative;max-width:min(560px,84%);background:var(--surface);border-radius:18px;padding:7px 12px;display:flex;flex-direction:column;gap:4px}
 .row.mine .bubble{background:var(--accent);color:#fff}.row.mine .quote{border-color:#fff8;color:#fffc}.row.mine .meta{color:#ffffffbb}.row.mine a{text-decoration:underline}
+.row.archived .bubble{background:color-mix(in srgb,var(--surface) 50%,#000);color:var(--text)}
+.row.archived.mine .bubble{background:color-mix(in srgb,var(--accent) 50%,#000);color:#fff}
+.row.archived .archived-meta{color:var(--spy-accent);gap:6px}
+.archived-attachment{display:flex;align-items:center;gap:5px;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
 .flash .bubble{outline:2px solid var(--accent);outline-offset:2px}
 .sname{font-size:12px;font-weight:600;color:var(--accent)}.text{white-space:pre-wrap;word-break:break-word}
 .quote{border-left:3px solid var(--accent);padding:1px 8px;font-size:13px;color:var(--muted);cursor:pointer;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}

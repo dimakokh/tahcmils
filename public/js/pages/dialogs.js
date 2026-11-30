@@ -18,6 +18,7 @@ export function mount(root, ctx) {
   const offs = [];
   let filter = '', showArchived = false, replyTo = null, editing = null, lastTyping = 0;
   const readSent = {}, opts = { silent: false, ttl: 0 };
+  let spyRecords = [], spyRecordsChat = null, spyMediaUrls = new WeakMap();
   const chat = () => state.chats.find(c => c.id === state.current);
 
   // ---------- левая колонка ----------
@@ -49,8 +50,6 @@ export function mount(root, ctx) {
   const fileBtn = h('label', { class: 'ibtn', title: 'Файл' }); fileBtn.append(icon('attach', 22), fileInp);
   const composer = h('div', { class: 'composer' }, fileBtn, plus, input, iconButton('send', 'Отправить', send, 'primary'));
   const noWrite = h('div', { class: 'nowrite hidden' });
-  const spyButton = iconButton('spyTrash', 'Архив Шпиона', openSpyArchive);
-  spyButton.classList.add('spy-trash');
   const thread = h('section', { class: 'thread hidden' }, head, pinBar, msgsEl, noteBar, composer, noWrite);
   const empty = h('div', { class: 'empty' }, 'Выберите диалог');
   const dview = h('div', { class: 'dview', style: 'display:flex;flex-direction:column;min-height:0;min-width:0;height:100%' }, thread, empty);
@@ -111,13 +110,10 @@ export function mount(root, ctx) {
     composer.classList.toggle('hidden', !canWrite);
     noWrite.classList.toggle('hidden', canWrite);
     noWrite.replaceChildren(icon('lock', 18), document.createTextNode(c.isSecret ? ' Секретные чаты в этом клиенте не поддерживаются' : ' Писать сюда сейчас нельзя'));
-    spyButton.hidden = !settings.spy;
-    spyButton.classList.toggle('on', !!settings.spy);
     head.replaceChildren(
       h('a', { href: url('/web/dialogs'), class: 'ibtn back', title: 'Назад', onclick: e => { e.preventDefault(); go('/web/dialogs'); } }, icon('back', 20)),
       h('div', { class: 'hinfo', onclick: openInfo }, avatar(c.type === 'dm' ? c.peer?.avatarUrl : c.avatarUrl, chatTitle(c), 40),
         h('div', {}, h('div', { class: 'ht' }, isSaved(c) ? h('span', { class: 'fav' }, icon('starFilled', 16)) : null, chatTitle(c)), h('div', { class: 'hs' }, statusText(c)))),
-      spyButton,
       ibtn('🔍', 'Поиск', () => searchModal(c.id, jump)), ibtn('⋮', 'Меню', headMenu));
     const pin = c.pinnedMessages?.[0];
     pinBar.classList.toggle('hidden', !pin);
@@ -169,6 +165,36 @@ export function mount(root, ctx) {
       } catch (e) { list.replaceChildren(h('div', { class: 'muted pad' }, `Не удалось открыть локальный архив: ${e.message}`)); }
     }
     await draw();
+  }
+
+  async function loadSpyRecords(chatId) {
+    spyRecordsChat = chatId;
+    try { spyRecords = await listArchived(chatId); }
+    catch (e) { console.warn('spy archive render', e); spyRecords = []; }
+    if (state.current === chatId && spyRecordsChat === chatId) renderMsgs();
+  }
+
+  function archivedMessage(record, X) {
+    const m = record.message;
+    const mine = m.senderId === me.id;
+    const row = h('div', { class: 'row archived' + (mine ? ' mine' : ''), 'data-id': m.id, title: 'Удалённое сообщение из локального архива' });
+    const bubble = h('div', { class: 'bubble' });
+    if (!mine && X.chat.type !== 'dm' && m.senderName) bubble.append(h('div', { class: 'sname' }, m.senderName));
+    if (m.body) bubble.append(h('div', { class: 'text' }, m.body));
+    for (const a of m.attachments || []) {
+      if (a.spyBlob) {
+        let src = spyMediaUrls.get(a.spyBlob);
+        if (!src) { src = URL.createObjectURL(a.spyBlob); spyMediaUrls.set(a.spyBlob, src); }
+        bubble.append(a.kind === 'image' || a.meta?.isSticker
+          ? h('img', { class: a.meta?.isSticker ? 'sticker' : 'photo', src, alt: a.meta?.filename || 'Сохранённое фото' })
+          : h('video', { class: 'photo', src, controls: true, preload: 'metadata' }));
+      } else {
+        bubble.append(h('div', { class: 'archived-attachment' }, icon('attach', 14), a.meta?.filename || a.kind || 'Вложение', a.spyMediaError ? ` · ${a.spyMediaError}` : ' · локальной копии нет'));
+      }
+    }
+    bubble.append(h('div', { class: 'meta inline archived-meta' }, icon('spyTrash', 13), h('span', {}, fmtTime(m.createdAt || record.deletedAt)), h('span', {}, `удалено ${fmtTime(record.deletedAt)}`)));
+    row.append(bubble);
+    return row;
   }
 
   function openInfo() {
@@ -237,10 +263,19 @@ export function mount(root, ctx) {
     if (c.isSecret) nodes.push(h('div', { class: 'empty' }, '🔒 Зашифрованный чат'));
     else {
       if (arr.length && arr[0].seq > 1) nodes.push(h('button', { class: 'btn sm', style: 'align-self:center', onclick: loadOlder }, 'Загрузить ещё'));
-      for (const m of arr) {
-        const d = new Date(m.createdAt).toDateString();
-        if (d !== prev) { prev = d; nodes.push(h('div', { class: 'day' }, fmtDay(m.createdAt))); }
-        nodes.push(renderMessage(m, X));
+      const visibleRecords = settings.spy && spyRecordsChat === c.id
+        ? spyRecords.filter(record => record.message && Number.isFinite(Number(record.message.seq)) && !arr.some(message => message.id === record.messageId))
+        : [];
+      const timeline = [
+        ...arr.map(message => ({ message, record: null, seq: Number(message.seq) || 0, createdAt: message.createdAt || '' })),
+        ...visibleRecords.map(record => ({ message: record.message, record, seq: Number(record.message.seq) || 0, createdAt: record.message.createdAt || record.deletedAt || '' }))
+      ].sort((a, b) => a.seq - b.seq || String(a.createdAt).localeCompare(String(b.createdAt)) || Number(!!b.record) - Number(!!a.record));
+      for (const item of timeline) {
+        const m = item.message;
+        const createdAt = m.createdAt || item.record?.deletedAt;
+        const d = createdAt ? new Date(createdAt).toDateString() : '';
+        if (d && d !== prev) { prev = d; nodes.push(h('div', { class: 'day' }, fmtDay(createdAt))); }
+        nodes.push(item.record ? archivedMessage(item.record, X) : renderMessage(m, X));
       }
     }
     msgsEl.replaceChildren(...nodes);
@@ -409,6 +444,8 @@ export function mount(root, ctx) {
     state.current = id || null; editing = null; replyTo = null; renderNote();
     renderList(); renderHead();
     if (!id) return;
+    if (settings.spy) loadSpyRecords(id);
+    else { spyRecords = []; spyRecordsChat = id; }
     renderMsgs(true);
     try { await syncChat(id); renderMsgs(true); }
     catch (e) {
@@ -421,7 +458,14 @@ export function mount(root, ctx) {
   offs.push(bus.on('chats', () => { renderList(); renderHead(); }));
   offs.push(bus.on('messages', id => { if (id === state.current) renderMsgs(); }));
   offs.push(bus.on('typing', renderHead));
-  offs.push(bus.on('settings', () => { renderGhostUi(); renderList(); renderHead(); }));
+  offs.push(bus.on('settings', next => {
+    renderGhostUi(); renderList(); renderHead();
+    const c = chat();
+    if (c && next.spy && spyRecordsChat !== c.id) loadSpyRecords(c.id);
+    else if (!next.spy) { spyRecords = []; spyRecordsChat = c?.id || null; renderMsgs(); }
+  }));
+  offs.push(bus.on('spy', () => { const c = chat(); if (c && settings.spy) loadSpyRecords(c.id); }));
+  offs.push(bus.on('spy:open-archive', () => { if (chat()) openSpyArchive(); else toast('Сначала выберите диалог'); }));
   const t = setInterval(renderGhostUi, 1000);
   const onVis = () => { if (!document.hidden) renderMsgs(); };
   document.addEventListener('visibilitychange', onVis);
