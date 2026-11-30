@@ -1,14 +1,14 @@
-import { api, auth } from '../api.js?v=23';
-import { h, fmtTime, fmtDay, uid, bus, toast, copyText } from '../utils.js?v=23';
-import { state, getMsgs, upsert, removeMsg, chatTitle, isSaved } from '../state.js?v=23';
-import { loadChats, syncChat, markRead, sendTyping, isGhost, nextPollIn, refreshNow } from '../live.js?v=23';
-import { settings, saveSettings } from '../settings.js?v=23';
-import { markLocal, localUnread } from '../localread.js?v=23';
-import { go, url } from '../router2.js?v=23';
-import { icon, iconButton } from '../icons.js?v=23';
-import { avatar, contextMenu, confirmBox, modal, ibtn } from '../ui.js?v=23';
-import { renderMessage } from '../components/message.js?v=23';
-import { giftModal, pollModal, scheduleModal, scheduledModal, searchModal, pinsModal, groupInfo, newGroupModal, joinByLink } from '../components/modals.js?v=23';
+import { api, auth } from '../api.js?v=24';
+import { h, fmtTime, fmtDay, uid, bus, toast, copyText } from '../utils.js?v=24';
+import { state, getMsgs, upsert, removeMsg, chatTitle, isSaved } from '../state.js?v=24';
+import { loadChats, syncChat, markRead, sendTyping, isGhost, nextPollIn, refreshNow } from '../live.js?v=24';
+import { settings, saveSettings } from '../settings.js?v=24';
+import { markLocal, localUnread } from '../localread.js?v=24';
+import { go, url } from '../router2.js?v=24';
+import { icon, iconButton } from '../icons.js?v=24';
+import { avatar, contextMenu, confirmBox, modal, ibtn } from '../ui.js?v=24';
+import { renderMessage } from '../components/message.js?v=24';
+import { giftModal, pollModal, scheduleModal, scheduledModal, searchModal, pinsModal, groupInfo, newGroupModal, joinByLink } from '../components/modals.js?v=24';
 
 const TTLS = [[0, 'выкл'], [60, '1 мин'], [3600, '1 ч'], [86400, '1 день'], [604800, '1 нед']];
 
@@ -61,9 +61,7 @@ export function mount(root, ctx) {
     items.replaceChildren(...arr.map(c => {
       const lm = c.lastMessage;
       const cachedMessages = state.msgs.get(c.id);
-      const latestSeq = Number(c.lastMessage?.seq) || Number(c.lastSeq) ||
-        (cachedMessages?.reduce((max, m) => Math.max(max, Number(m.seq) || 0), 0) || 0);
-      const unread = localUnread(c.id, cachedMessages, me.id, c.unread, latestSeq);
+      const unread = localUnread(c.id, cachedMessages, me.id, c.unread, c.lastReadSeq);
       return h('a', { href: url('/web/dialogs/' + c.id), class: 'item' + (c.id === state.current ? ' active' : ''), onclick: e => openFromList(e, c.id) },
         avatar(c.type === 'dm' ? c.peer?.avatarUrl : c.avatarUrl, chatTitle(c)),
         h('div', { class: 'ib' },
@@ -190,9 +188,9 @@ export function mount(root, ctx) {
     }
     msgsEl.replaceChildren(...nodes);
     if (near) msgsEl.scrollTop = msgsEl.scrollHeight;
+    markVisibleLocal();
     const last = arr[arr.length - 1];
     if (last && !document.hidden) {
-      if (settings.localRead) { markLocal(c.id, last.seq); renderList(); }
       if (!isGhost() && last.seq > (readSent[c.id] ?? c.lastReadSeq)) {
         readSent[c.id] = last.seq;
         c.lastReadSeq = Math.max(c.lastReadSeq || 0, last.seq);
@@ -200,6 +198,29 @@ export function mount(root, ctx) {
       }
     }
   }
+
+  let localReadFrame = 0;
+  function markVisibleLocal() {
+    const c = chat();
+    if (!settings.localRead || document.hidden || !c) return;
+    const arr = getMsgs(c.id), box = msgsEl.getBoundingClientRect();
+    const visible = [...msgsEl.querySelectorAll('.row[data-id]')]
+      .filter(el => {
+        const r = el.getBoundingClientRect();
+        return r.bottom > box.top && r.top < box.bottom;
+      })
+      .map(el => arr.find(m => m.id === el.dataset.id))
+      .filter(m => m && !m.isSystem && m.senderId !== me.id)
+      .map(m => m.seq);
+    if (markLocal(c.id, visible)) renderList();
+  }
+  msgsEl.addEventListener('scroll', () => {
+    if (localReadFrame) return;
+    localReadFrame = requestAnimationFrame(() => {
+      localReadFrame = 0;
+      markVisibleLocal();
+    });
+  }, { passive: true });
 
   async function loadOlder() {
     const id = state.current, arr = getMsgs(id); if (!arr.length) return;
