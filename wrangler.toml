@@ -1,0 +1,9 @@
+name = "milschat"
+main = "worker/index.js"
+compatibility_date = "2025-09-01"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+not_found_handling = "single-page-application"   # /web/dialogs, /web/login и т.д. -> index.html
+run_worker_first = ["/api/*"]                    # только /api/* идёт в Worker, остальное — статика

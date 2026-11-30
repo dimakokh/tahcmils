@@ -1,0 +1,83 @@
+import { h, fmtTime } from '../utils.js';
+import { mediaUrl } from '../api.js';
+import { giftById } from '../gifts.js';
+
+const URL_RE = /(https?:\/\/[^\s<]+)/g;
+export const linkify = text => text.split(URL_RE).map((p, i) => i % 2 ? h('a', { href: p, target: '_blank', rel: 'noopener noreferrer' }, p) : p);
+
+function attEl(a) {
+  const mk = (tag, attrs) => { const el = h(tag, attrs); mediaUrl(a.storageKey).then(u => { el.src = u; }).catch(() => el.replaceWith(h('div', { class: 'muted' }, '⚠ не загрузилось'))); return el; };
+  let node;
+  if (a.kind === 'image' || a.meta?.isSticker) {
+    const img = mk('img', { class: a.meta?.isSticker ? 'sticker' : 'photo', alt: '' });
+    const link = h('a', { target: '_blank', rel: 'noopener' }, img);
+    mediaUrl(a.storageKey).then(u => { link.href = u; }).catch(() => {});
+    node = link;
+  } else if (a.kind === 'audio') node = mk('audio', { controls: true, preload: 'none' });
+  else if (a.kind === 'video' || a.kind === 'circle') {
+    const btn = h('button', { class: 'btn sm', onclick: async () => {
+      btn.textContent = '…';
+      try { const u = await mediaUrl(a.storageKey); btn.replaceWith(h('video', { src: u, controls: true, class: a.kind === 'circle' ? 'circle' : 'photo' })); } catch { btn.textContent = '⚠ ошибка'; }
+    } }, a.kind === 'circle' ? '▶ Кружок' : '▶ Видео');
+    node = btn;
+  } else {
+    const name = a.meta?.filename || 'файл';
+    const btn = h('button', { class: 'btn sm', onclick: async () => {
+      btn.textContent = '…';
+      try { const u = await mediaUrl(a.storageKey); btn.replaceWith(h('a', { class: 'btn sm', href: u, download: name }, '⬇ ' + name)); } catch { btn.textContent = '⚠ ошибка'; }
+    } }, `📎 ${name} (${Math.round(a.size / 1024)} КБ)`);
+    node = btn;
+  }
+  return a.meta?.recognized ? h('div', {}, node, h('div', { class: 'rec' }, a.meta.recognized)) : node;
+}
+
+function giftCard(m, X) {
+  const g = giftById(m.giftId), mine = m.senderId === X.me.id;
+  const hidden = m.giftMasked && !m.giftRevealed && !mine;
+  const acts = [];
+  if (!mine && X.chat.type === 'dm') {
+    if (hidden) acts.push(h('button', { class: 'btn sm', onclick: () => X.acts.gift(m, { revealed: true }) }, 'Открыть'));
+    if (!m.giftSold) acts.push(h('button', { class: 'btn sm', onclick: () => X.acts.gift(m, { sold: true }) }, `Продать за ${Math.floor(m.giftPrice * 0.95)} 🪙`));
+    acts.push(h('button', { class: 'btn sm', onclick: () => X.acts.gift(m, { hidden: !m.giftHidden }) }, m.giftHidden ? 'Показать в профиле' : 'Скрыть в профиле'));
+  }
+  return h('div', { class: 'giftcard' },
+    h('div', { class: 'gbig' }, hidden ? '🎁' : (g?.e || '🎁')),
+    h('div', { class: 'gname' }, hidden ? 'Скрытый подарок' : (g?.name || m.giftId)),
+    m.giftCaption ? h('div', { class: 'gcap' }, m.giftCaption) : null,
+    h('div', { class: 'gmeta' }, `${m.giftPrice} 🪙` + (mine && m.giftAnonymous ? ' · анонимно' : '') + (m.giftSold ? ' · продан' : '')),
+    acts.length ? h('div', { class: 'gacts' }, acts) : null);
+}
+
+function pollEl(m, X) {
+  const p = m.poll, total = p.totalVoters || 0, my = p.myVotes || [];
+  return h('div', { class: 'poll' },
+    h('b', {}, '📊 ' + p.question),
+    h('div', { class: 'muted small' }, [p.anonymous ? 'анонимный' : 'открытый', p.multiple ? 'несколько ответов' : null, p.quiz ? 'викторина' : null, p.closed ? 'закрыт' : null].filter(Boolean).join(' · ')),
+    ...p.options.map(o => {
+      const pct = total ? Math.round(o.votes * 100 / total) : 0, on = my.includes(o.id);
+      const right = p.quiz && p.correctOptionId && my.length ? (o.id === p.correctOptionId ? ' ✔' : '') : '';
+      return h('button', { class: 'opt' + (on ? ' on' : ''), disabled: p.closed, onclick: () => X.acts.vote(m, o.id) },
+        h('span', { class: 'bar', style: `width:${pct}%` }), h('span', {}, (on ? '✓ ' : '') + o.text + right), h('span', {}, total ? pct + '%' : ''));
+    }),
+    h('div', { class: 'muted small' }, `Проголосовало: ${total}`));
+}
+
+export function renderMessage(m, X) {
+  if (m.isSystem) return h('div', { class: 'sys', 'data-id': m.id }, m.body || '');
+  const c = X.chat, mine = m.senderId === X.me.id;
+  const q = m.replyTo || (m.replyToId && X.byId(m.replyToId));
+  const react = Object.entries(m.reactions || {}).filter(([, u]) => u.length);
+  const ticks = mine && c.type === 'dm' ? (c.othersReadSeq >= m.seq ? ' ✓✓' : ' ✓') : '';
+  const row = h('div', { class: 'row' + (mine ? ' mine' : ''), 'data-id': m.id },
+    h('div', { class: 'bubble' },
+      !mine && c.type !== 'dm' ? h('div', { class: 'sname' }, m.senderName) : null,
+      q ? h('div', { class: 'quote', onclick: () => X.acts.jump(q.id) }, h('b', {}, q.senderName || ''), ' ', (q.body || '📎').slice(0, 80)) : null,
+      ...(m.attachments || []).map(attEl),
+      m.giftId ? giftCard(m, X) : (m.body ? h('div', { class: 'text' }, linkify(m.body)) : null),
+      m.poll ? pollEl(m, X) : null,
+      react.length ? h('div', { class: 'reacts' }, react.map(([e, u]) => h('span', { class: 'react' + (u.includes(X.me.id) ? ' me' : ''), onclick: () => X.acts.react(m, e) }, e + ' ' + u.length))) : null,
+      h('div', { class: 'meta' }, fmtTime(m.createdAt) + (m.editedAt ? ' · изм.' : '') + (m.expiresAt ? ' · ⏳' : '') + (m.viewOnce ? ' · 👁' : '') + ticks)),
+    h('button', { class: 'mbtn', title: 'Действия', onclick: e => X.acts.menu(e, m) }, '⋯'));
+  row.addEventListener('contextmenu', e => { e.preventDefault(); X.acts.menu(e, m); });
+  return row;
+}

@@ -1,0 +1,85 @@
+import { api, auth, mediaUrl } from '../api.js';
+import { h, toast, copyText, put } from '../utils.js';
+import { avatar, askText } from '../ui.js';
+import { state } from '../state.js';
+import { bus } from '../utils.js';
+import { go } from '../router.js';
+
+export function mount(root) {
+  const inner = h('div', { class: 'page-in' });
+  root.append(h('div', { class: 'page' }, inner));
+  let dead = false;
+  const off = bus.on('coinsvalue', () => { if (!dead) draw(); });
+  let user = auth.data.user, avatars = [];
+
+  const saveUser = u => { user = u; auth.set({ ...auth.data, user: u }); };
+
+  async function load() {
+    try { saveUser((await api('GET', '/auth/me')).user); } catch {}
+    try { avatars = (await api('GET', `/users/${user.id}/avatars`)).items || []; } catch {}
+    draw();
+  }
+
+  async function upload(kind, file) {
+    if (!file) return;
+    const fd = new FormData(); fd.append('file', file);
+    try { saveUser(await api('POST', '/profile/' + kind, fd)); await load(); toast('Готово'); } catch (e) { toast(e.message); }
+  }
+
+  function draw() {
+    if (dead) return;
+    const u = user;
+    const name = h('input', { class: 'full', value: u.displayName || '', maxlength: 64 });
+    const bio = h('textarea', { class: 'full', rows: 3, maxlength: 200 }); bio.value = u.bio || '';
+    const bday = h('input', { type: 'date', value: u.birthday || '' });
+    const gender = h('select', {}, [['', 'не указан'], ['male', 'мужской'], ['female', 'женский']].map(([v, t]) => h('option', { value: v, selected: (u.gender || '') === v }, t)));
+    const showB = h('input', { type: 'checkbox', checked: !!u.showBirthday }), showG = h('input', { type: 'checkbox', checked: !!u.showGender });
+    const color = h('input', { type: 'color', value: u.bannerColor || '#5b6cff' });
+    const avInp = h('input', { type: 'file', accept: 'image/*,video/mp4,video/webm', class: 'hidden', onchange: e => upload('avatar', e.target.files[0]) });
+    const bnInp = h('input', { type: 'file', accept: 'image/*', class: 'hidden', onchange: e => upload('banner', e.target.files[0]) });
+    const uname = h('input', { value: u.username || '', maxlength: 24, placeholder: '5–24 символа: A–Z a–z 0–9 _' });
+
+    put(inner, 
+      h('h2', {}, 'Мой профиль'),
+      h('div', { class: 'card inline', style: 'justify-content:space-between' },
+        h('div', {}, h('div', { class: 'muted small' }, 'Баланс'), h('div', { class: 'pname' }, `🪙 ${state.coins}`)),
+        h('button', { class: 'btn', onclick: () => go('/web/profile/' + u.id) }, 'Как меня видят')),
+      h('h3', {}, 'Фото'),
+      h('div', { class: 'inline' }, avatar(u.avatarUrl, u.displayName, 72),
+        h('label', { class: 'btn' }, 'Загрузить аватар', avInp), h('label', { class: 'btn' }, 'Шапка', bnInp),
+        u.avatarUrl ? h('button', { class: 'btn', onclick: async () => { try { saveUser(await api('PATCH', '/profile', { avatarUrl: null })); load(); } catch (e) { toast(e.message); } } }, 'Убрать аватар') : null,
+        u.bannerUrl ? h('button', { class: 'btn', onclick: async () => { try { saveUser(await api('PATCH', '/profile', { bannerUrl: null })); load(); } catch (e) { toast(e.message); } } }, 'Убрать шапку') : null),
+      avatars.length ? h('div', { class: 'strip', style: 'margin-top:10px' }, avatars.map(a => {
+        const box = h('div', { style: 'position:relative' });
+        const img = h('img', { alt: '', style: 'width:72px;height:72px;object-fit:cover;border-radius:12px' });
+        mediaUrl(a.url).then(x => { img.src = x; }).catch(() => {});
+        box.append(img, h('button', { class: 'btn sm', style: 'position:absolute;right:2px;top:2px;padding:0 6px', title: 'Удалить из истории', onclick: async () => {
+          try { saveUser(await api('POST', '/profile/avatars/remove', { url: a.url })); load(); } catch (e) { toast(e.message); }
+        } }, '✕'));
+        return box;
+      })) : null,
+      h('h3', {}, 'Данные'),
+      h('div', { class: 'field' }, h('label', {}, 'Имя'), name),
+      h('div', { class: 'field' }, h('label', {}, 'О себе (до 200)'), bio),
+      h('div', { class: 'inline' },
+        h('div', { class: 'field' }, h('label', {}, 'День рождения'), bday),
+        h('div', { class: 'field' }, h('label', {}, 'Пол'), gender),
+        h('div', { class: 'field' }, h('label', {}, 'Цвет шапки'), color)),
+      h('label', { class: 'switch' }, showB, ' Показывать день рождения'),
+      h('label', { class: 'switch' }, showG, ' Показывать пол'),
+      h('p', {}, h('button', { class: 'btn primary', onclick: async () => {
+        const patch = {
+          displayName: name.value.trim() || u.displayName, bio: bio.value.trim() || null, bannerColor: color.value,
+          birthday: bday.value || null, gender: gender.value || null, showBirthday: showB.checked, showGender: showG.checked };
+        try { saveUser(await api('PATCH', '/profile', patch)); toast('Сохранено'); draw(); } catch (e) { toast(e.message); }
+      } }, 'Сохранить')),
+      h('h3', {}, 'Ник'),
+      h('div', { class: 'inline' }, uname, h('button', { class: 'btn', onclick: async () => {
+        try { const r = await api('POST', '/auth/username', { username: uname.value.trim().replace(/^@/, '') }); saveUser(r.user); toast('Ник изменён'); draw(); } catch (e) { toast(e.message); }
+      } }, 'Сменить')),
+      h('div', { class: 'muted small' }, 'Ссылка на профиль у SlimChat: ' + 'https://slimchat.me/g/' + (u.username || '')));
+  }
+
+  draw(); load();
+  return { destroy() { dead = true; off(); } };
+}

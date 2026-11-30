@@ -1,0 +1,315 @@
+import { api, auth } from '../api.js';
+import { h, fmtTime, fmtDay, uid, bus, toast, copyText } from '../utils.js';
+import { state, getMsgs, upsert, removeMsg, chatTitle } from '../state.js';
+import { loadChats, syncChat, markRead, sendTyping, isGhost, nextPollIn } from '../live.js';
+import { settings, saveSettings } from '../settings.js';
+import { go } from '../router.js';
+import { avatar, contextMenu, confirmBox, modal, ibtn } from '../ui.js';
+import { renderMessage } from '../components/message.js';
+import { giftModal, pollModal, scheduleModal, scheduledModal, searchModal, pinsModal, groupInfo, newGroupModal, joinByLink } from '../components/modals.js';
+
+const TTLS = [[0, 'выкл'], [60, '1 мин'], [3600, '1 ч'], [86400, '1 день'], [604800, '1 нед']];
+
+export function mount(root, ctx) {
+  const me = auth.data.user;
+  const offs = [];
+  let filter = '', showArchived = false, replyTo = null, editing = null, lastTyping = 0;
+  const readSent = {}, opts = { silent: false, ttl: 0 };
+  const chat = () => state.chats.find(c => c.id === state.current);
+
+  // ---------- левая колонка ----------
+  const ghostInfo = h('div', { class: 'ghost-info' });
+  const archBtn = ibtn('🗄', 'Архив', () => { showArchived = !showArchived; archBtn.classList.toggle('on', showArchived); renderList(); });
+  const newBtn = ibtn('✚', 'Новая группа или вступить по ссылке', e => contextMenu(e, [
+    { label: 'Создать группу', onclick: () => newGroupModal(id => go('/web/dialogs/' + id)) },
+    { label: 'Вступить по ссылке или коду', onclick: () => joinByLink(id => go('/web/dialogs/' + id)) }]));
+  const search = h('input', { class: 'search', placeholder: 'Поиск', oninput: e => { filter = e.target.value.toLowerCase(); renderList(); } });
+  const items = h('div', { class: 'items' });
+  const dlist = h('aside', { class: 'dlist' }, h('div', { class: 'dlist-head' }, h('b', { class: 'grow' }, 'Диалоги'), archBtn, newBtn), ghostInfo, search, items);
+
+  // ---------- правая колонка ----------
+  const head = h('div', { class: 'thead' });
+  const pinBar = h('div', { class: 'pinbar hidden' });
+  const msgsEl = h('div', { class: 'msgs' });
+  const noteBar = h('div', { class: 'bar-note hidden' });
+  const input = h('textarea', { rows: 1, placeholder: 'Сообщение…', onkeydown: onKey, oninput: onTyping });
+  const fileInp = h('input', { type: 'file', multiple: true, class: 'hidden', onchange: e => uploadFiles([...e.target.files]) });
+  const plus = ibtn('＋', 'Ещё', plusMenu);
+  const composer = h('div', { class: 'composer' }, h('label', { class: 'ibtn', title: 'Файл' }, '📎', fileInp), plus, input, h('button', { class: 'btn primary', onclick: send }, '➤'));
+  const noWrite = h('div', { class: 'nowrite hidden' });
+  const thread = h('section', { class: 'thread hidden' }, head, pinBar, msgsEl, noteBar, composer, noWrite);
+  const empty = h('div', { class: 'empty' }, 'Выберите диалог');
+  const dview = h('div', { class: 'dview', style: 'display:flex;flex-direction:column;min-height:0;min-width:0;height:100%' }, thread, empty);
+  const layout = h('div', { class: 'dlg' }, dlist, dview);
+  root.append(layout);
+
+  // ---------- список ----------
+  function renderList() {
+    const arr = state.chats.filter(c => !!c.archived === showArchived && (!filter || chatTitle(c).toLowerCase().includes(filter)));
+    arr.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
+    items.replaceChildren(...arr.map(c => {
+      const lm = c.lastMessage;
+      return h('a', { href: '/web/dialogs/' + c.id, class: 'item' + (c.id === state.current ? ' active' : ''), onclick: e => openFromList(e, c.id) },
+        avatar(c.type === 'dm' ? c.peer?.avatarUrl : c.avatarUrl, chatTitle(c)),
+        h('div', { class: 'ib' },
+          h('div', { class: 'it' }, h('span', { class: 'ititle' }, (c.pinned ? '📌 ' : '') + (c.notifMuted ? '🔕 ' : '') + chatTitle(c)), h('span', { class: 'itime' }, lm ? fmtTime(lm.createdAt) : '')),
+          h('div', { class: 'ib2' }, h('span', { class: 'ilast' }, lm ? ((c.type !== 'dm' && lm.senderName && !lm.isSystem ? lm.senderName + ': ' : '') + (lm.body || '')) : 'Нет сообщений'),
+            c.unread ? h('span', { class: 'badge' + (c.notifMuted ? ' muted' : '') }, c.unread) : null)));
+    }));
+    if (!arr.length) items.append(h('div', { class: 'muted pad' }, showArchived ? 'Архив пуст' : 'Диалогов нет'));
+  }
+
+  function openFromList(e, id) {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
+    e.preventDefault(); e.stopPropagation();
+    const href = '/web/dialogs/' + id;
+    try { go(href); } catch (er) { console.error(er); }
+    if (state.current !== id) location.assign(href);
+  }
+
+  function renderGhostUi() {
+    ghostInfo.classList.toggle('hidden', !settings.ghost);
+    ghostInfo.textContent = settings.ghost ? `👻 Призрак: не в сети, без прочтения · обновление через ${nextPollIn()} с` : '';
+  }
+
+  // ---------- шапка ----------
+  function statusText(c) {
+    const typ = state.typing.get(c.id);
+    if (typ && typ.size) return 'печатает…';
+    if (c.type === 'dm' && c.peer) return c.peer.online ? 'в сети' : (c.peer.lastSeenHidden || !c.peer.lastSeenAt ? 'был(а) недавно' : 'был(а) ' + fmtTime(c.peer.lastSeenAt));
+    return c.type === 'channel' ? 'канал' : c.type === 'group' ? 'группа' : '';
+  }
+
+  function renderHead() {
+    const c = chat();
+    layout.classList.toggle('open', !!c);
+    document.body.classList.toggle('dlg-open', !!c);
+    thread.classList.toggle('hidden', !c);
+    empty.classList.toggle('hidden', !!c);
+    if (!c) return;
+    const canWrite = c.canWrite && !c.isSecret;
+    composer.classList.toggle('hidden', !canWrite);
+    noWrite.classList.toggle('hidden', canWrite);
+    noWrite.textContent = c.isSecret ? '🔒 Секретные чаты в этом клиенте не поддерживаются' : 'Писать сюда сейчас нельзя';
+    head.replaceChildren(
+      h('a', { href: '/web/dialogs', class: 'ibtn back', onclick: e => { e.preventDefault(); go('/web/dialogs'); } }, '←'),
+      h('div', { class: 'hinfo', onclick: openInfo }, avatar(c.type === 'dm' ? c.peer?.avatarUrl : c.avatarUrl, chatTitle(c), 40),
+        h('div', {}, h('div', { class: 'ht' }, chatTitle(c)), h('div', { class: 'hs' }, statusText(c)))),
+      ibtn('🔍', 'Поиск', () => searchModal(c.id, jump)), ibtn('⋮', 'Меню', headMenu));
+    const pin = c.pinnedMessages?.[0];
+    pinBar.classList.toggle('hidden', !pin);
+    pinBar.textContent = pin ? '📌 ' + (pin.body || 'Вложение') : '';
+    pinBar.onclick = () => pinsModal(c, jump);
+  }
+
+  function openInfo() {
+    const c = chat(); if (!c) return;
+    if (c.type === 'dm') { if (c.peer) go('/web/profile/' + c.peer.id); else go('/web/me'); }
+    else groupInfo(c);
+  }
+
+  async function setState(patch) {
+    const c = chat();
+    try { await api('PATCH', `/chats/${c.id}/state`, patch); Object.assign(c, patch); renderList(); renderHead(); } catch (e) { toast(e.message); }
+  }
+
+  function headMenu(e) {
+    const c = chat();
+    contextMenu(e, [
+      { label: '🔍 Поиск по сообщениям', onclick: () => searchModal(c.id, jump) },
+      { label: '📌 Закрепы', onclick: () => pinsModal(c, jump) },
+      { label: '⏱ Запланированные', onclick: () => scheduledModal(c.id) },
+      { label: c.notifMuted ? '🔔 Включить звук' : '🔕 Без звука', onclick: () => setState({ notifMuted: !c.notifMuted }) },
+      { label: c.pinned ? 'Открепить в списке' : 'Закрепить в списке', onclick: () => setState({ pinned: !c.pinned }) },
+      { label: c.archived ? 'Вернуть из архива' : 'В архив', onclick: () => setState({ archived: !c.archived }) },
+      { label: 'Очистить у себя', danger: true, onclick: async () => {
+        if (!await confirmBox('Очистить историю только у вас?', 'Очистить', true)) return;
+        try { await api('POST', `/chats/${c.id}/clear`, { forEveryone: false }); state.msgs.delete(c.id); renderMsgs(true); loadChats(); } catch (er) { toast(er.message); }
+      } },
+      c.type !== 'dm' ? { label: 'Выйти', danger: true, onclick: async () => {
+        if (!await confirmBox('Выйти из чата?', 'Выйти', true)) return;
+        try { await api('POST', `/chats/${c.id}/leave`); await loadChats(); go('/web/dialogs'); } catch (er) { toast(er.message); }
+      } } : null]);
+  }
+
+  // ---------- сообщения ----------
+  const acts = {
+    menu: msgMenu,
+    react: async (m, emoji) => { try { m.reactions = await api('POST', `/chats/${m.chatId}/messages/${m.id}/reactions`, { emoji }); renderMsgs(); } catch (e) { toast(e.message); } },
+    jump: id => jump(id),
+    vote: async (m, optId) => {
+      const p = m.poll; let ids;
+      if (p.multiple) { const s = new Set(p.myVotes || []); s.has(optId) ? s.delete(optId) : s.add(optId); ids = [...s]; }
+      else ids = (p.myVotes || []).includes(optId) ? [] : [optId];
+      try { m.poll = await api('POST', `/chats/${m.chatId}/messages/${m.id}/poll/votes`, { optionIds: ids }); renderMsgs(); } catch (e) { toast(e.message); }
+    },
+    gift: async (m, patch) => {
+      try {
+        Object.assign(m, await api('PATCH', `/chats/${m.chatId}/messages/${m.id}/gift`, patch));
+        if (patch.sold) bus.emit('coins');
+        renderMsgs();
+      } catch (e) { toast(e.message); }
+    }
+  };
+
+  function renderMsgs(forceBottom = false) {
+    const c = chat(); if (!c) return;
+    const near = forceBottom || msgsEl.scrollHeight - msgsEl.scrollTop - msgsEl.clientHeight < 140;
+    const arr = getMsgs(c.id);
+    const X = { chat: c, me, byId: id => arr.find(x => x.id === id), acts };
+    const nodes = []; let prev = '';
+    if (c.isSecret) nodes.push(h('div', { class: 'empty' }, '🔒 Зашифрованный чат'));
+    else {
+      if (arr.length && arr[0].seq > 1) nodes.push(h('button', { class: 'btn sm', style: 'align-self:center', onclick: loadOlder }, 'Загрузить ещё'));
+      for (const m of arr) {
+        const d = new Date(m.createdAt).toDateString();
+        if (d !== prev) { prev = d; nodes.push(h('div', { class: 'day' }, fmtDay(m.createdAt))); }
+        nodes.push(renderMessage(m, X));
+      }
+    }
+    msgsEl.replaceChildren(...nodes);
+    if (near) msgsEl.scrollTop = msgsEl.scrollHeight;
+    const last = arr[arr.length - 1];
+    if (last && !isGhost() && !document.hidden && last.seq > (readSent[c.id] ?? c.lastReadSeq)) { readSent[c.id] = last.seq; markRead(c.id, last.seq); }
+  }
+
+  async function loadOlder() {
+    const id = state.current, arr = getMsgs(id); if (!arr.length) return;
+    const prev = msgsEl.scrollHeight;
+    try {
+      const r = await api('GET', `/chats/${id}/messages?limit=50&beforeSeq=${arr[0].seq}`);
+      r.messages.forEach(m => upsert(id, m));
+      renderMsgs(); msgsEl.scrollTop = msgsEl.scrollHeight - prev;
+    } catch (e) { toast(e.message); }
+  }
+
+  async function jump(id) {
+    const c = chat(); if (!c) return;
+    const flash = () => {
+      const el = msgsEl.querySelector(`[data-id="${id}"]`); if (!el) return false;
+      el.scrollIntoView({ block: 'center' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1800); return true;
+    };
+    if (flash()) return;
+    try {
+      const r = await api('GET', `/chats/${c.id}/messages/around/${id}`);
+      r.messages.forEach(m => upsert(c.id, m)); renderMsgs(); setTimeout(flash, 30);
+    } catch (e) { toast(e.message); }
+  }
+
+  function msgMenu(e, m) {
+    const c = chat(), mine = m.senderId === me.id, admin = c.myRole === 'owner' || c.myRole === 'admin';
+    const pinned = (c.pinnedMessages || []).some(p => p.id === m.id);
+    const recog = (m.attachments || []).some(a => ['audio', 'circle', 'image'].includes(a.kind));
+    contextMenu(e, [
+      { row: ['👍', '❤️', '😂', '🔥', '😮', '😢'], onpick: em => acts.react(m, em) },
+      { label: '↩ Ответить', onclick: () => { editing = null; replyTo = m; renderNote(); input.focus(); } },
+      m.body && !m.giftId ? { label: '⧉ Копировать', onclick: () => copyText(m.body) } : null,
+      mine && m.body && !m.giftId && !m.poll ? { label: '✎ Изменить', onclick: () => { replyTo = null; editing = m; input.value = m.body; renderNote(); input.focus(); } } : null,
+      c.type === 'dm' || admin ? { label: pinned ? '📌 Открепить' : '📌 Закрепить', onclick: () => pin(m, pinned) } : null,
+      recog ? { label: 'Aa Распознать текст', onclick: () => recognize(m) } : null,
+      mine || admin ? { label: '🗑 Удалить у всех', danger: true, onclick: () => del(m) } : null]);
+  }
+
+  async function pin(m, pinned) {
+    try { pinned ? await api('DELETE', `/chats/${m.chatId}/pin/${m.id}`) : await api('PATCH', `/chats/${m.chatId}/pin`, { messageId: m.id }); await loadChats(); } catch (e) { toast(e.message); }
+  }
+  async function recognize(m) {
+    toast('Распознаю…');
+    try { const r = await api('POST', `/chats/${m.chatId}/messages/${m.id}/recognize`); modal('Распознанный текст', h('div', { class: 'text' }, r.text || '(пусто)')); } catch (e) { toast(e.message); }
+  }
+  async function del(m) {
+    if (!await confirmBox('Удалить сообщение у всех?', 'Удалить', true)) return;
+    try { await api('DELETE', `/chats/${m.chatId}/messages/${m.id}`); removeMsg(m.chatId, m.id); renderMsgs(); loadChats(); } catch (e) { toast(e.message); }
+  }
+
+  // ---------- отправка ----------
+  function renderNote() {
+    const parts = [];
+    if (editing) parts.push('✏️ Правка: ' + (editing.body || '').slice(0, 50));
+    else if (replyTo) parts.push('↩ ' + (replyTo.senderName || '') + ': ' + (replyTo.body || '📎').slice(0, 50));
+    if (opts.silent) parts.push('🔕 без звука');
+    if (opts.ttl) parts.push('⏳ ' + TTLS.find(t => t[0] === opts.ttl)[1]);
+    noteBar.classList.toggle('hidden', !parts.length);
+    noteBar.replaceChildren(h('span', {}, parts.join(' · ')), h('button', { class: 'ibtn', onclick: () => { if (editing) input.value = ''; editing = null; replyTo = null; opts.silent = false; opts.ttl = 0; renderNote(); } }, '✕'));
+  }
+
+  function plusMenu(e) {
+    const c = chat(); if (!c) return;
+    contextMenu(e, [
+      c.type === 'dm' && c.peer && !c.peer.isBot ? { label: '🎁 Подарок', onclick: () => giftModal(c.id, afterSend) } : null,
+      { label: '📊 Опрос', onclick: () => pollModal(c.id, afterSend) },
+      { label: '⏱ Запланировать', onclick: () => scheduleModal(c.id, input.value.trim(), () => { input.value = ''; }) },
+      { label: opts.silent ? '🔔 Со звуком' : '🔕 Без звука', onclick: () => { opts.silent = !opts.silent; renderNote(); } },
+      { label: `⏳ Исчезающие: ${TTLS.find(t => t[0] === opts.ttl)[1]}`, onclick: () => { const i = TTLS.findIndex(t => t[0] === opts.ttl); opts.ttl = TTLS[(i + 1) % TTLS.length][0]; renderNote(); toast('Исчезающие: ' + TTLS.find(t => t[0] === opts.ttl)[1]); } }]);
+  }
+
+  function afterSend(m) { const id = state.current; upsert(id, m); renderMsgs(true); loadChats(); }
+
+  function onKey(e) {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+    else if (e.key === 'Escape' && (editing || replyTo)) { if (editing) input.value = ''; editing = null; replyTo = null; renderNote(); }
+  }
+  function onTyping() {
+    input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 140) + 'px';
+    if (Date.now() - lastTyping > 3000) { lastTyping = Date.now(); sendTyping(state.current, 'text'); }   // в призраке — ничего не шлёт
+  }
+
+  async function send() {
+    const id = state.current, text = input.value.trim(); if (!id || !text) return;
+    if (editing) {
+      const m = editing;
+      if (text === m.body) { editing = null; input.value = ''; renderNote(); return; }
+      try { upsert(m.chatId, await api('PATCH', `/chats/${m.chatId}/messages/${m.id}`, { body: text }), { partial: true }); editing = null; input.value = ''; renderNote(); renderMsgs(); } catch (e) { toast(e.message); }
+      return;
+    }
+    input.value = ''; input.style.height = 'auto';
+    const body = { clientMessageId: uid(), body: text };
+    if (replyTo) body.replyToId = replyTo.id;
+    if (opts.silent) body.silent = true;
+    if (opts.ttl) body.ttlSeconds = opts.ttl;
+    try { const m = await api('POST', `/chats/${id}/messages`, body); replyTo = null; renderNote(); afterSend(m); }
+    catch (e) { input.value = text; toast(e.message + (e.retryAfter ? ` (${e.retryAfter} с)` : '')); }
+  }
+
+  async function uploadFiles(files) {
+    const id = state.current; if (!id || !files.length) return;
+    const fd = new FormData();                       // текстовые поля — до файлов
+    fd.append('clientMessageId', uid());
+    if (input.value.trim()) fd.append('body', input.value.trim());
+    if (replyTo) fd.append('replyToId', replyTo.id);
+    if (opts.ttl) fd.append('ttlSeconds', String(opts.ttl));
+    files.forEach(f => fd.append('file', f));
+    fileInp.value = '';
+    try { const m = await api('POST', `/chats/${id}/attachments`, fd); input.value = ''; replyTo = null; renderNote(); afterSend(m); } catch (e) { toast(e.message); }
+  }
+
+  // ---------- открытие ----------
+  async function open(id) {
+    state.current = id || null; editing = null; replyTo = null; renderNote();
+    renderList(); renderHead();
+    if (!id) return;
+    renderMsgs(true);
+    try { await syncChat(id); renderMsgs(true); }
+    catch (e) {
+      console.error('open dialog', id, e);
+      if (state.current === id && !getMsgs(id).length) msgsEl.replaceChildren(h('div', { class: 'sys' }, `Не удалось загрузить: ${e.code || e.status || ''} ${e.message}`));
+      toast(e.message);
+    }
+  }
+
+  offs.push(bus.on('chats', () => { renderList(); renderHead(); }));
+  offs.push(bus.on('messages', id => { if (id === state.current) renderMsgs(); }));
+  offs.push(bus.on('typing', renderHead));
+  offs.push(bus.on('settings', renderGhostUi));
+  const t = setInterval(renderGhostUi, 1000);
+  const onVis = () => { if (!document.hidden) renderMsgs(); };
+  document.addEventListener('visibilitychange', onVis);
+
+  renderGhostUi(); renderList();
+  (state.chats.length ? Promise.resolve() : loadChats().catch(e => toast(e.message))).then(() => open(ctx.params.id));
+
+  return {
+    update(c) { open(c.params.id); },
+    destroy() { offs.forEach(f => f()); clearInterval(t); document.removeEventListener('visibilitychange', onVis); document.body.classList.remove('dlg-open'); state.current = null; }
+  };
+}

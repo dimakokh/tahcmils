@@ -1,0 +1,42 @@
+export const $ = (s, r = document) => r.querySelector(s);
+
+export function h(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === 'class') e.className = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (v === true) e.setAttribute(k, '');
+    else if (v !== false && v != null) e.setAttribute(k, v);
+  }
+  for (const c of kids.flat()) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(c));
+  return e;
+}
+
+export const uid = () => 'c-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+
+export function fmtTime(iso) {
+  const d = new Date(iso), n = new Date();
+  const t = d.toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' });
+  if (d.toDateString() === n.toDateString()) return t;
+  return d.toLocaleDateString('ru', { day: '2-digit', month: '2-digit' }) + ' ' + t;
+}
+
+const L = {};
+export const bus = {
+  on(ev, fn) { (L[ev] ||= new Set()).add(fn); return () => L[ev].delete(fn); },
+  emit(ev, data) { (L[ev] || []).forEach(fn => { try { fn(data); } catch (e) { console.error(e); } }); }
+};
+
+export function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 3500);
+}
+
+export const fmtDay = iso => new Date(iso).toLocaleDateString('ru', { day: 'numeric', month: 'long' });
+export async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); toast('Скопировано'); } catch { toast(t); }
+}
+
+// replaceChildren, который не превращает null/false в текст «null»
+export const put = (el, ...kids) => el.replaceChildren(...kids.flat().filter(k => k != null && k !== false));
