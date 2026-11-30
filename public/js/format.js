@@ -1,6 +1,6 @@
 // Лёгкое форматирование сообщений: без innerHTML, только DOM-узлы.
-import { h } from './utils.js?v=10';
-import { icon, iconButton } from './icons.js?v=10';
+import { h } from './utils.js?v=11';
+import { icon, iconButton } from './icons.js?v=11';
 
 const FENCE = /```([a-zA-Z0-9_+#.-]*)\r?\n?([\s\S]*?)```/g;
 const INLINE = /(`[^`\n]+`)|(\|\|[\s\S]+?\|\|)|(\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\))|(https?:\/\/[^\s<]+)|(\*\*[^*\n]+\*\*)|(\*[^*\n]+\*)|(_[^_\n]+_)|(~~[^~\n]+~~)/g;

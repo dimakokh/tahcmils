@@ -1,6 +1,6 @@
-import { h } from './utils.js?v=10';
-import { mediaUrl } from './api.js?v=10';
-import { icon, iconButton } from './icons.js?v=10';
+import { h } from './utils.js?v=11';
+import { mediaUrl } from './api.js?v=11';
+import { icon, iconButton } from './icons.js?v=11';
 
 const ICONS = { '✚': 'plus', '＋': 'plus', '🔍': 'search', '⋮': 'more', '🗄': 'archive', '✕': 'close', '🔔': 'bell', '🔕': 'bellOff', '⏳': 'clock', '🎁': 'gift', '📊': 'poll', '↩': 'reply', '📌': 'pin', '✎': 'edit', '🗑': 'trash' };
 export const ibtn = (text, title, onclick) => ICONS[text]
@@ -44,10 +44,16 @@ export function contextMenu(e, items) {
       it.icon ? h('span', { class: 'inline' }, icon(it.icon, 18), it.label) : it.label));
   }
   document.body.append(menu);
-  const anchor = e.currentTarget?.getBoundingClientRect?.();
+  // zoom на <html> масштабирует getBoundingClientRect, а style.left считается в CSS-пикселях,
+  // поэтому все прямоугольники переводим в одно (немасштабированное) пространство.
+  const z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+  const unzoom = r => r && ({ left: r.left / z, top: r.top / z, right: r.right / z, bottom: r.bottom / z });
+  const anchor = unzoom(e.currentTarget?.getBoundingClientRect?.());
   const fromButton = e.type !== 'contextmenu' && !!anchor;
   const box = e.currentTarget?.closest?.('.msgs, .thread, .dlg, .view') || document.documentElement;
-  const cr = box.getBoundingClientRect?.() || { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+  const cr = box === document.documentElement
+    ? { left: 0, top: 0, right: innerWidth, bottom: innerHeight }
+    : (unzoom(box.getBoundingClientRect?.()) || { left: 0, top: 0, right: innerWidth, bottom: innerHeight });
   const pad = 8, mw = menu.offsetWidth, mh = menu.offsetHeight;
   let x = fromButton ? anchor.left : (e.clientX ?? anchor?.left ?? pad);
   let y = fromButton ? anchor.bottom + 6 : (e.clientY ?? anchor?.bottom ?? pad);
