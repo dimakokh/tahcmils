@@ -1,8 +1,9 @@
-import { api, auth, logout } from '../api.js?v=6';
-import { settings, saveSettings } from '../settings.js?v=6';
-import { h, fmtTime, toast } from '../utils.js?v=6';
-import { avatar, modal } from '../ui.js?v=6';
-import { icon } from '../icons.js?v=6';
+import { api, auth, logout } from '../api.js?v=7';
+import { CONFIG } from '../config.js?v=7';
+import { settings, saveSettings } from '../settings.js?v=7';
+import { h, fmtTime, toast } from '../utils.js?v=7';
+import { avatar, modal } from '../ui.js?v=7';
+import { icon } from '../icons.js?v=7';
 
 const WHO = [['everybody', 'Все'], ['contacts', 'Контакты'], ['nobody', 'Никто']];
 const PRIV = [['lastSeen', 'Время визита'], ['photo', 'Фото профиля'], ['bio', 'О себе'], ['messages', 'Кто может писать'], ['groupInvites', 'Приглашения в группы'], ['phone', 'Телефон']];
@@ -36,7 +37,7 @@ export function mount(root) {
   const ghost = h('input', { type: 'checkbox', checked: settings.ghost, onchange: e => saveSettings({ ghost: e.target.checked }) });
   const poll = h('input', { type: 'number', min: 10, max: 300, value: settings.pollSec, style: 'width:90px', onchange: e => saveSettings({ pollSec: Math.min(300, Math.max(10, +e.target.value || 30)) }) });
   const accent = h('input', { type: 'color', value: settings.accent, onchange: e => saveSettings({ accent: e.target.value }) });
-  const api_ = h('input', { class: 'full', value: localStorage.getItem('tm_api') || '/api', onchange: e => { localStorage.setItem('tm_api', e.target.value.trim() || '/api'); toast('Адрес API сохранён'); } });
+  const api_ = h('input', { class: 'full', value: CONFIG.API, onchange: e => { CONFIG.API = e.target.value; api_.value = CONFIG.API; toast('Адрес API сохранён'); } });
 
   function passwordModal() {
     const hasPw = auth.data.user.hasPassword;
@@ -92,7 +93,7 @@ export function mount(root) {
         h('div', { class: 'set-actions' }, h('button', { class: 'btn', onclick: async () => { try { await api('DELETE', '/auth/devices'); toast('Остальные сеансы завершены'); loadDevices(); } catch (e) { toast(e.message); } } }, icon('devices', 18), 'Завершить остальные'))),
       section('server', 'Сервер', null,
         api_,
-        h('p', { class: 'muted small' }, 'Прокси /api, свой воркер или ADC. По умолчанию: /api.'),
+        h('p', { class: 'muted small' }, 'Свой прокси (/api), Cloudflare Worker или напрямую https://slimchat.me там, где нет CORS.'),
         h('a', { class: 'set-link', href: 'https://slimchat.me/api/', target: '_blank', rel: 'noopener noreferrer' }, 'Документация API SlimChat ↗')),
       h('div', { class: 'set-actions' }, h('button', { class: 'btn danger', onclick: () => logout() }, icon('logout', 18), 'Выйти'))))));
 

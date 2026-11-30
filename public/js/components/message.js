@@ -1,9 +1,9 @@
-import { h, fmtTime } from '../utils.js?v=6';
-import { mediaUrl } from '../api.js?v=6';
-import { giftById } from '../gifts.js?v=6';
-import { go } from '../router2.js?v=6';
-import { avatar } from '../ui.js?v=6';
-import { icon } from '../icons.js?v=6';
+import { h, fmtTime } from '../utils.js?v=7';
+import { mediaUrl } from '../api.js?v=7';
+import { giftById } from '../gifts.js?v=7';
+import { go } from '../router2.js?v=7';
+import { avatar } from '../ui.js?v=7';
+import { icon } from '../icons.js?v=7';
 
 const URL_RE = /(https?:\/\/[^\s<]+)/g;
 export const linkify = text => text.split(URL_RE).map((p, i) => i % 2 ? h('a', { href: p, target: '_blank', rel: 'noopener noreferrer' }, p) : p);
