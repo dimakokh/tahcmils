@@ -160,7 +160,7 @@ body{font-size:16px}
 .nowrite{justify-content:center}
 .ghost-info .grow{font-size:11px}
 .ghost-info .ibtn{width:36px;height:36px;flex:none;background:none;border-radius:10px}
-.ghost-info .ibtn .ico{width:28px;height:28px}
+.ghost-info .ibtn .ico{width:14px;height:14px}
 .ghost-info .ibtn:disabled{opacity:.45}
 .meta .tick{display:inline-flex;align-items:center;color:inherit}
 .meta .tick .ico{width:14px;height:14px}
