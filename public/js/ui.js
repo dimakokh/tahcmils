@@ -1,7 +1,11 @@
-import { h } from './utils.js';
-import { mediaUrl } from './api.js';
+import { h } from './utils.js?v=5';
+import { mediaUrl } from './api.js?v=5';
+import { icon, iconButton } from './icons.js?v=5';
 
-export const ibtn = (text, title, onclick) => h('button', { class: 'ibtn', title, onclick }, text);
+const ICONS = { '✚': 'plus', '＋': 'plus', '🔍': 'search', '⋮': 'more', '🗄': 'archive', '✕': 'close', '🔔': 'bell', '🔕': 'bellOff', '⏳': 'clock', '🎁': 'gift', '📊': 'poll', '↩': 'reply', '📌': 'pin', '✎': 'edit', '🗑': 'trash' };
+export const ibtn = (text, title, onclick) => ICONS[text]
+  ? iconButton(ICONS[text], title, onclick)
+  : h('button', { class: 'ibtn', title, onclick }, text);
 
 export function avatar(url, name, size = 44) {
   const el = h('div', { class: 'ava', style: `width:${size}px;height:${size}px;font-size:${Math.round(size * 0.4)}px` },
@@ -20,7 +24,7 @@ export function modal(title, body, actions = []) {
   const esc = e => { if (e.key === 'Escape') close(); };
   const back = h('div', { class: 'modal-back', onpointerdown: e => { if (e.target === back) close(); } },
     h('div', { class: 'modal' },
-      h('div', { class: 'modal-head' }, h('b', {}, title), h('button', { class: 'ibtn', onclick: close }, '✕')),
+      h('div', { class: 'modal-head' }, h('b', {}, title), iconButton('close', 'Закрыть', close)),
       h('div', { class: 'modal-body' }, body),
       actions.length ? h('div', { class: 'modal-foot' }, actions) : null));
   document.body.append(back);
@@ -36,7 +40,8 @@ export function contextMenu(e, items) {
   for (const it of items) {
     if (!it) continue;
     if (it.row) menu.append(h('div', { class: 'menu-row' }, it.row.map(em => h('button', { onclick: () => { close(); it.onpick(em); } }, em))));
-    else menu.append(h('button', { class: 'menu-item' + (it.danger ? ' danger' : ''), onclick: () => { close(); it.onclick(); } }, it.label));
+    else menu.append(h('button', { class: 'menu-item' + (it.danger ? ' danger' : ''), onclick: () => { close(); it.onclick(); } },
+      it.icon ? h('span', { class: 'inline' }, icon(it.icon, 18), it.label) : it.label));
   }
   document.body.append(menu);
   const r = e.currentTarget?.getBoundingClientRect?.();

@@ -1,9 +1,9 @@
-import { api } from '../api.js';
-import { h, toast, put } from '../utils.js';
-import { avatar } from '../ui.js';
-import { go } from '../router2.js';
-import { loadChats } from '../live.js';
-import { newGroupModal, joinByLink } from '../components/modals.js?v=4';
+import { api } from '../api.js?v=5';
+import { h, toast, put } from '../utils.js?v=5';
+import { avatar } from '../ui.js?v=5';
+import { go } from '../router2.js?v=5';
+import { loadChats } from '../live.js?v=5';
+import { newGroupModal, joinByLink } from '../components/modals.js?v=5';
 
 export function mount(root) {
   const res = h('div', {});

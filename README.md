@@ -1,5 +1,7 @@
 # TahcMils 👻 — альтернативный клиент SlimChat
 
+> Официальная документация API SlimChat: https://slimchat.me/api/ (маршруты без префикса `/api`; в этом клиенте `/api` — локальный прокси).
+
 ## Запуск (Node 18+, без зависимостей)
     npm start            # http://localhost:3000/web/dialogs
 

@@ -1,21 +1,22 @@
-import { route, go, resolve, url } from './router2.js';
-import { auth, api } from './api.js';
-import { bus, h } from './utils.js';
-import { state } from './state.js';
-import { settings, saveSettings, applyTheme } from './settings.js';
-import * as live from './live.js';
-import * as login from './pages/login.js';
-import * as dialogs from './pages/dialogs.js?v=4';
-import * as profile from './pages/profile.js?v=4';
-import * as me from './pages/me.js?v=4';
-import * as search from './pages/search.js?v=4';
-import * as settingsPage from './pages/settings.js?v=4';
+import { route, go, resolve, url } from './router2.js?v=5';
+import { icon, iconButton } from './icons.js?v=5';
+import { auth, api } from './api.js?v=5';
+import { bus, h } from './utils.js?v=5';
+import { state } from './state.js?v=5';
+import { settings, saveSettings, applyTheme } from './settings.js?v=5';
+import * as live from './live.js?v=5';
+import * as login from './pages/login.js?v=5';
+import * as dialogs from './pages/dialogs.js?v=5';
+import * as profile from './pages/profile.js?v=5';
+import * as me from './pages/me.js?v=5';
+import * as search from './pages/search.js?v=5';
+import * as settingsPage from './pages/settings.js?v=5';
 
 applyTheme();
 const root = document.getElementById('app');
 let cur = null, shell = null, view = null, coinEl = null, ghostBtn = null, coinTimer = null;
 
-const NAV = [['/web/dialogs', '💬', 'Диалоги'], ['/web/search', '🔍', 'Поиск'], ['/web/me', '👤', 'Профиль'], ['/web/settings', '⚙️', 'Настройки']];
+const NAV = [['/web/dialogs', 'chat', 'Диалоги'], ['/web/search', 'search', 'Поиск'], ['/web/me', 'user', 'Профиль'], ['/web/settings', 'settings', 'Настройки']];
 
 async function loadCoins() {
   try { state.coins = (await api('GET', '/coins')).coins; if (coinEl) coinEl.lastChild.textContent = state.coins; bus.emit('coinsvalue', state.coins); } catch {}
@@ -28,11 +29,15 @@ function markActive() {
 
 function ensureShell() {
   if (shell) return;
-  coinEl = h('a', { href: url('/web/me'), 'data-link': true, class: 'coin', title: 'Баланс' }, h('span', {}, '🪙'), h('small', {}, state.coins));
-  ghostBtn = h('button', { class: 'ibtn ghost', title: 'Режим призрака', onclick: () => saveSettings({ ghost: !settings.ghost }) }, '👻');
+  coinEl = h('a', { href: url('/web/me'), 'data-link': true, class: 'coin', title: 'Баланс' }, icon('coin', 22), h('small', {}, state.coins));
+  ghostBtn = iconButton('ghost', 'Режим призрака', () => saveSettings({ ghost: !settings.ghost }), 'ghost');
   view = h('main', { class: 'view' });
   shell = h('div', { class: 'shell' },
-    h('nav', { class: 'rail' }, ...NAV.map(([href, ic, t]) => h('a', { href: url(href), 'data-link': true, 'data-nav': true, class: 'ibtn', title: t }, ic)), h('span', { class: 'grow' }), ghostBtn, coinEl),
+    h('nav', { class: 'rail' }, ...NAV.map(([href, ic, t]) => {
+      const a = h('a', { href: url(href), 'data-link': true, 'data-nav': true, class: 'ibtn', title: t, 'aria-label': t });
+      a.append(icon(ic, 24));
+      return a;
+    }), h('span', { class: 'grow' }), ghostBtn, coinEl),
     view);
   root.replaceChildren(shell);
   loadCoins(); clearInterval(coinTimer); coinTimer = setInterval(loadCoins, 60000);

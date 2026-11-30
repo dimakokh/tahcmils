@@ -1,10 +1,11 @@
-import { api, auth, mediaUrl } from '../api.js';
-import { h, fmtTime, toast, copyText, put } from '../utils.js';
-import { avatar } from '../ui.js';
-import { giftById } from '../gifts.js';
-import { giftModal } from '../components/modals.js?v=4';
-import { go } from '../router2.js';
-import { loadChats } from '../live.js';
+import { api, auth, mediaUrl } from '../api.js?v=5';
+import { h, fmtTime, toast, copyText, put } from '../utils.js?v=5';
+import { avatar } from '../ui.js?v=5';
+import { giftById } from '../gifts.js?v=5';
+import { giftModal } from '../components/modals.js?v=5';
+import { go } from '../router2.js?v=5';
+import { icon } from '../icons.js?v=5';
+import { loadChats } from '../live.js?v=5';
 
 export function mount(root, ctx) {
   const inner = h('div', { class: 'page-in' });
@@ -33,22 +34,20 @@ export function mount(root, ctx) {
     const status = u.online ? 'в сети' : (u.lastSeenHidden || !u.lastSeenAt ? 'был(а) недавно' : 'был(а) ' + fmtTime(u.lastSeenAt));
     const name = u.deleted ? 'Удалённый аккаунт' : u.displayName;
 
-    const counts = {};
-    gifts.forEach(g => { counts[g.giftId] = (counts[g.giftId] || 0) + 1; });
-
     const btns = [];
-    if (self) btns.push(h('button', { class: 'btn primary', onclick: () => go('/web/me') }, '✎ Редактировать'));
+    const btn = (ico, label, cls, fn) => h('button', { class: 'btn ' + (cls || ''), onclick: fn }, icon(ico, 18), label);
+    if (self) btns.push(btn('edit', 'Редактировать', 'primary', () => go('/web/me')));
     else if (!u.deleted) {
-      btns.push(h('button', { class: 'btn primary', onclick: async () => { try { go('/web/dialogs/' + await dm()); loadChats(); } catch (e) { toast(e.message); } } }, '💬 Написать'));
-      btns.push(h('button', { class: 'btn', onclick: async () => {
+      btns.push(btn('chat', 'Написать', 'primary', async () => { try { go('/web/dialogs/' + await dm()); loadChats(); } catch (e) { toast(e.message); } }));
+      btns.push(btn('gift', 'Подарить', '', async () => {
         try { const cid = await dm(); giftModal(cid, () => { toast('Подарок отправлен'); load(); }); } catch (e) { toast(e.message); }
-      } }, '🎁 Подарить'));
-      btns.push(h('button', { class: 'btn', onclick: async () => {
+      }));
+      btns.push(btn(isContact ? 'close' : 'plus', isContact ? 'Из контактов' : 'В контакты', '', async () => {
         try { isContact ? await api('DELETE', '/contacts/' + id) : await api('POST', '/contacts/' + id); load(); } catch (e) { toast(e.message); }
-      } }, isContact ? '− Из контактов' : '+ В контакты'));
-      btns.push(h('button', { class: 'btn', onclick: async () => {
+      }));
+      btns.push(btn('shield', u.isBlockedByMe ? 'Разблокировать' : 'Заблокировать', '', async () => {
         try { u.isBlockedByMe ? await api('DELETE', '/blocked/' + id) : await api('POST', '/blocked/' + id); load(); } catch (e) { toast(e.message); }
-      } }, u.isBlockedByMe ? 'Разблокировать' : 'Заблокировать'));
+      }));
     }
 
     put(inner, 
@@ -64,10 +63,20 @@ export function mount(root, ctx) {
         u.blockedMe ? h('span', { class: 'chip' }, 'Вас заблокировали') : null),
       u.bio ? h('p', { style: 'white-space:pre-wrap' }, u.bio) : null,
       h('div', { class: 'inline' }, btns),
-      Object.keys(counts).length ? h('div', {}, h('h3', {}, `Подарки · ${gifts.length}`),
-        h('div', { class: 'gifts' }, Object.entries(counts).map(([gid, n]) => {
-          const g = giftById(gid), last = gifts.find(x => x.giftId === gid);
-          return h('div', { class: 'gi', title: `${g?.name || gid} · ${last.giftPrice} 🪙${last.giftCaption ? ' · ' + last.giftCaption : ''}` }, g?.e || '🎁', n > 1 ? h('small', {}, '×' + n) : null);
+      gifts.length ? h('div', {}, h('h3', {}, `Подарки · ${gifts.length}`),
+        h('div', { class: 'gift-list' }, gifts.map(g => {
+          const gi = giftById(g.giftId);
+          const sender = g.senderId
+            ? h('span', { class: 'gift-sender', title: 'Открыть профиль отправителя', onclick: e => { e.stopPropagation(); go('/web/profile/' + g.senderId); } },
+                avatar(null, '?', 24), h('span', {}, 'Открыть профиль отправителя'))
+            : h('span', { class: 'muted small' }, 'Анонимно');
+          return h('div', { class: 'gift-item' },
+            h('div', { class: 'ge' }, gi?.e || '🎁'),
+            h('div', { class: 'gi-body' },
+              h('div', { class: 'gt' }, gi?.name || g.giftId),
+              h('div', { class: 'gs' }, `${g.giftPrice} 🪙 · ${fmtTime(g.createdAt)}`),
+              g.giftCaption ? h('div', { class: 'gs' }, g.giftCaption) : null,
+              sender));
         }))) : null,
       avatars.length > 1 ? h('div', {}, h('h3', {}, 'Фото профиля'), h('div', { class: 'strip' }, avatars.map(a => {
         const img = h('img', { alt: '', style: 'width:84px;height:84px;object-fit:cover;border-radius:14px' });

@@ -1,13 +1,14 @@
-import { CONFIG } from './config.js';
-import { bus } from './utils.js';
+import { CONFIG } from './config.js?v=5';
+import { bus } from './utils.js?v=5';
 
 const KEY = 'tm_settings';
-const def = { ghost: false, pollSec: CONFIG.GHOST_DEFAULT_POLL_SEC, theme: 'auto', accent: '#5b6cff' };
+const def = { ghost: false, pollSec: CONFIG.GHOST_DEFAULT_POLL_SEC, theme: 'auto', accent: '#5b6cff', scale: 'large' };
 export const settings = { ...def, ...JSON.parse(localStorage.getItem(KEY) || '{}') };
 
 export function applyTheme() {
   const r = document.documentElement;
   settings.theme === 'auto' ? r.removeAttribute('data-theme') : (r.dataset.theme = settings.theme);
+  r.dataset.scale = ['compact', 'normal', 'large'].includes(settings.scale) ? settings.scale : 'large';
   r.style.setProperty('--accent', settings.accent);
 }
 

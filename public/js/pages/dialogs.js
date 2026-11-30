@@ -1,12 +1,13 @@
-import { api, auth } from '../api.js';
-import { h, fmtTime, fmtDay, uid, bus, toast, copyText } from '../utils.js';
-import { state, getMsgs, upsert, removeMsg, chatTitle } from '../state.js';
-import { loadChats, syncChat, markRead, sendTyping, isGhost, nextPollIn } from '../live.js';
-import { settings, saveSettings } from '../settings.js';
-import { go, url } from '../router2.js';
-import { avatar, contextMenu, confirmBox, modal, ibtn } from '../ui.js';
-import { renderMessage } from '../components/message.js';
-import { giftModal, pollModal, scheduleModal, scheduledModal, searchModal, pinsModal, groupInfo, newGroupModal, joinByLink } from '../components/modals.js?v=4';
+import { api, auth } from '../api.js?v=5';
+import { h, fmtTime, fmtDay, uid, bus, toast, copyText } from '../utils.js?v=5';
+import { state, getMsgs, upsert, removeMsg, chatTitle } from '../state.js?v=5';
+import { loadChats, syncChat, markRead, sendTyping, isGhost, nextPollIn } from '../live.js?v=5';
+import { settings, saveSettings } from '../settings.js?v=5';
+import { go, url } from '../router2.js?v=5';
+import { icon, iconButton } from '../icons.js?v=5';
+import { avatar, contextMenu, confirmBox, modal, ibtn } from '../ui.js?v=5';
+import { renderMessage } from '../components/message.js?v=5';
+import { giftModal, pollModal, scheduleModal, scheduledModal, searchModal, pinsModal, groupInfo, newGroupModal, joinByLink } from '../components/modals.js?v=5';
 
 const TTLS = [[0, 'выкл'], [60, '1 мин'], [3600, '1 ч'], [86400, '1 день'], [604800, '1 нед']];
 
@@ -21,8 +22,8 @@ export function mount(root, ctx) {
   const ghostInfo = h('div', { class: 'ghost-info' });
   const archBtn = ibtn('🗄', 'Архив', () => { showArchived = !showArchived; archBtn.classList.toggle('on', showArchived); renderList(); });
   const newBtn = ibtn('✚', 'Новая группа или вступить по ссылке', e => contextMenu(e, [
-    { label: 'Создать группу', onclick: () => newGroupModal(id => go('/web/dialogs/' + id)) },
-    { label: 'Вступить по ссылке или коду', onclick: () => joinByLink(id => go('/web/dialogs/' + id)) }]));
+    { icon: 'users', label: 'Создать группу', onclick: () => newGroupModal(id => go('/web/dialogs/' + id)) },
+    { icon: 'link', label: 'Вступить по ссылке или коду', onclick: () => joinByLink(id => go('/web/dialogs/' + id)) }]));
   const search = h('input', { class: 'search', placeholder: 'Поиск', oninput: e => { filter = e.target.value.toLowerCase(); renderList(); } });
   const items = h('div', { class: 'items' });
   const dlist = h('aside', { class: 'dlist' }, h('div', { class: 'dlist-head' }, h('b', { class: 'grow' }, 'Диалоги'), archBtn, newBtn), ghostInfo, search, items);
@@ -35,7 +36,8 @@ export function mount(root, ctx) {
   const input = h('textarea', { rows: 1, placeholder: 'Сообщение…', onkeydown: onKey, oninput: onTyping });
   const fileInp = h('input', { type: 'file', multiple: true, class: 'hidden', onchange: e => uploadFiles([...e.target.files]) });
   const plus = ibtn('＋', 'Ещё', plusMenu);
-  const composer = h('div', { class: 'composer' }, h('label', { class: 'ibtn', title: 'Файл' }, '📎', fileInp), plus, input, h('button', { class: 'btn primary', onclick: send }, '➤'));
+  const fileBtn = h('label', { class: 'ibtn', title: 'Файл' }); fileBtn.append(icon('attach', 22), fileInp);
+  const composer = h('div', { class: 'composer' }, fileBtn, plus, input, iconButton('send', 'Отправить', send, 'primary'));
   const noWrite = h('div', { class: 'nowrite hidden' });
   const thread = h('section', { class: 'thread hidden' }, head, pinBar, msgsEl, noteBar, composer, noWrite);
   const empty = h('div', { class: 'empty' }, 'Выберите диалог');
@@ -92,7 +94,7 @@ export function mount(root, ctx) {
     noWrite.classList.toggle('hidden', canWrite);
     noWrite.textContent = c.isSecret ? '🔒 Секретные чаты в этом клиенте не поддерживаются' : 'Писать сюда сейчас нельзя';
     head.replaceChildren(
-      h('a', { href: url('/web/dialogs'), class: 'ibtn back', onclick: e => { e.preventDefault(); go('/web/dialogs'); } }, '←'),
+      h('a', { href: url('/web/dialogs'), class: 'ibtn back', title: 'Назад', onclick: e => { e.preventDefault(); go('/web/dialogs'); } }, icon('back', 20)),
       h('div', { class: 'hinfo', onclick: openInfo }, avatar(c.type === 'dm' ? c.peer?.avatarUrl : c.avatarUrl, chatTitle(c), 40),
         h('div', {}, h('div', { class: 'ht' }, chatTitle(c)), h('div', { class: 'hs' }, statusText(c)))),
       ibtn('🔍', 'Поиск', () => searchModal(c.id, jump)), ibtn('⋮', 'Меню', headMenu));
@@ -202,12 +204,12 @@ export function mount(root, ctx) {
     const recog = (m.attachments || []).some(a => ['audio', 'circle', 'image'].includes(a.kind));
     contextMenu(e, [
       { row: ['👍', '❤️', '😂', '🔥', '😮', '😢'], onpick: em => acts.react(m, em) },
-      { label: '↩ Ответить', onclick: () => { editing = null; replyTo = m; renderNote(); input.focus(); } },
-      m.body && !m.giftId ? { label: '⧉ Копировать', onclick: () => copyText(m.body) } : null,
-      mine && m.body && !m.giftId && !m.poll ? { label: '✎ Изменить', onclick: () => { replyTo = null; editing = m; input.value = m.body; renderNote(); input.focus(); } } : null,
-      c.type === 'dm' || admin ? { label: pinned ? '📌 Открепить' : '📌 Закрепить', onclick: () => pin(m, pinned) } : null,
-      recog ? { label: 'Aa Распознать текст', onclick: () => recognize(m) } : null,
-      mine || admin ? { label: '🗑 Удалить у всех', danger: true, onclick: () => del(m) } : null]);
+      { icon: 'reply', label: 'Ответить', onclick: () => { editing = null; replyTo = m; renderNote(); input.focus(); } },
+      m.body && !m.giftId ? { icon: 'copy', label: 'Копировать', onclick: () => copyText(m.body) } : null,
+      mine && m.body && !m.giftId && !m.poll ? { icon: 'edit', label: 'Изменить', onclick: () => { replyTo = null; editing = m; input.value = m.body; renderNote(); input.focus(); } } : null,
+      c.type === 'dm' || admin ? { icon: 'pin', label: pinned ? 'Открепить' : 'Закрепить', onclick: () => pin(m, pinned) } : null,
+      recog ? { icon: 'sparkle', label: 'Распознать текст', onclick: () => recognize(m) } : null,
+      mine || admin ? { icon: 'trash', label: 'Удалить у всех', danger: true, onclick: () => del(m) } : null]);
   }
 
   async function pin(m, pinned) {
@@ -230,17 +232,17 @@ export function mount(root, ctx) {
     if (opts.silent) parts.push('🔕 без звука');
     if (opts.ttl) parts.push('⏳ ' + TTLS.find(t => t[0] === opts.ttl)[1]);
     noteBar.classList.toggle('hidden', !parts.length);
-    noteBar.replaceChildren(h('span', {}, parts.join(' · ')), h('button', { class: 'ibtn', onclick: () => { if (editing) input.value = ''; editing = null; replyTo = null; opts.silent = false; opts.ttl = 0; renderNote(); } }, '✕'));
+    noteBar.replaceChildren(h('span', {}, parts.join(' · ')), iconButton('close', 'Сбросить', () => { if (editing) input.value = ''; editing = null; replyTo = null; opts.silent = false; opts.ttl = 0; renderNote(); }));
   }
 
   function plusMenu(e) {
     const c = chat(); if (!c) return;
     contextMenu(e, [
-      c.type === 'dm' && c.peer && !c.peer.isBot ? { label: '🎁 Подарок', onclick: () => giftModal(c.id, afterSend) } : null,
-      { label: '📊 Опрос', onclick: () => pollModal(c.id, afterSend) },
-      { label: '⏱ Запланировать', onclick: () => scheduleModal(c.id, input.value.trim(), () => { input.value = ''; }) },
-      { label: opts.silent ? '🔔 Со звуком' : '🔕 Без звука', onclick: () => { opts.silent = !opts.silent; renderNote(); } },
-      { label: `⏳ Исчезающие: ${TTLS.find(t => t[0] === opts.ttl)[1]}`, onclick: () => { const i = TTLS.findIndex(t => t[0] === opts.ttl); opts.ttl = TTLS[(i + 1) % TTLS.length][0]; renderNote(); toast('Исчезающие: ' + TTLS.find(t => t[0] === opts.ttl)[1]); } }]);
+      c.type === 'dm' && c.peer && !c.peer.isBot ? { icon: 'gift', label: 'Подарок', onclick: () => giftModal(c.id, afterSend) } : null,
+      { icon: 'poll', label: 'Опрос', onclick: () => pollModal(c.id, afterSend) },
+      { icon: 'clock', label: 'Запланировать', onclick: () => scheduleModal(c.id, input.value.trim(), () => { input.value = ''; }) },
+      { icon: opts.silent ? 'bell' : 'bellOff', label: opts.silent ? 'Со звуком' : 'Без звука', onclick: () => { opts.silent = !opts.silent; renderNote(); } },
+      { icon: 'clock', label: `Исчезающие: ${TTLS.find(t => t[0] === opts.ttl)[1]}`, onclick: () => { const i = TTLS.findIndex(t => t[0] === opts.ttl); opts.ttl = TTLS[(i + 1) % TTLS.length][0]; renderNote(); toast('Исчезающие: ' + TTLS.find(t => t[0] === opts.ttl)[1]); } }]);
   }
 
   function afterSend(m) { const id = state.current; upsert(id, m); renderMsgs(true); loadChats(); }

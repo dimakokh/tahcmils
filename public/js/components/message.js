@@ -1,6 +1,9 @@
-import { h, fmtTime } from '../utils.js';
-import { mediaUrl } from '../api.js';
-import { giftById } from '../gifts.js';
+import { h, fmtTime } from '../utils.js?v=5';
+import { mediaUrl } from '../api.js?v=5';
+import { giftById } from '../gifts.js?v=5';
+import { go } from '../router2.js?v=5';
+import { avatar } from './ui.js?v=5';
+import { icon } from '../icons.js?v=5';
 
 const URL_RE = /(https?:\/\/[^\s<]+)/g;
 export const linkify = text => text.split(URL_RE).map((p, i) => i % 2 ? h('a', { href: p, target: '_blank', rel: 'noopener noreferrer' }, p) : p);
@@ -34,6 +37,10 @@ function attEl(a) {
 function giftCard(m, X) {
   const g = giftById(m.giftId), mine = m.senderId === X.me.id;
   const hidden = m.giftMasked && !m.giftRevealed && !mine;
+  const sender = (!m.giftAnonymous || mine) && m.senderId
+    ? h('div', { class: 'g-sender', title: 'Открыть профиль отправителя', onclick: e => { e.stopPropagation(); go('/web/profile/' + m.senderId); } },
+        avatar(m.senderAvatarUrl, m.senderName, 22), h('span', {}, mine ? 'Вы' : (m.senderName || 'Отправитель')))
+    : null;
   const acts = [];
   if (!mine && X.chat.type === 'dm') {
     if (hidden) acts.push(h('button', { class: 'btn sm', onclick: () => X.acts.gift(m, { revealed: true }) }, 'Открыть'));
@@ -44,7 +51,8 @@ function giftCard(m, X) {
     h('div', { class: 'gbig' }, hidden ? '🎁' : (g?.e || '🎁')),
     h('div', { class: 'gname' }, hidden ? 'Скрытый подарок' : (g?.name || m.giftId)),
     m.giftCaption ? h('div', { class: 'gcap' }, m.giftCaption) : null,
-    h('div', { class: 'gmeta' }, `${m.giftPrice} 🪙` + (mine && m.giftAnonymous ? ' · анонимно' : '') + (m.giftSold ? ' · продан' : '')),
+    sender,
+    h('div', { class: 'gmeta' }, `${m.giftPrice} 🪙` + (m.giftAnonymous ? ' · анонимно' : '') + (m.giftSold ? ' · продан' : '')),
     acts.length ? h('div', { class: 'gacts' }, acts) : null);
 }
 
@@ -77,7 +85,7 @@ export function renderMessage(m, X) {
       m.poll ? pollEl(m, X) : null,
       react.length ? h('div', { class: 'reacts' }, react.map(([e, u]) => h('span', { class: 'react' + (u.includes(X.me.id) ? ' me' : ''), onclick: () => X.acts.react(m, e) }, e + ' ' + u.length))) : null,
       h('div', { class: 'meta' }, fmtTime(m.createdAt) + (m.editedAt ? ' · изм.' : '') + (m.expiresAt ? ' · ⏳' : '') + (m.viewOnce ? ' · 👁' : '') + ticks)),
-    h('button', { class: 'mbtn', title: 'Действия', onclick: e => X.acts.menu(e, m) }, '⋯'));
+    h('button', { class: 'mbtn', title: 'Действия', onclick: e => X.acts.menu(e, m) }, icon('more', 18)));
   row.addEventListener('contextmenu', e => { e.preventDefault(); X.acts.menu(e, m); });
   return row;
 }

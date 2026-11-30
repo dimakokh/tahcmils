@@ -1,18 +1,40 @@
-import { api, auth, logout } from '../api.js';
-import { settings, saveSettings } from '../settings.js';
-import { h, fmtTime, toast } from '../utils.js';
-import { avatar, modal } from '../ui.js';
-import { go } from '../router2.js';
+import { api, auth, logout } from '../api.js?v=5';
+import { settings, saveSettings } from '../settings.js?v=5';
+import { h, fmtTime, toast } from '../utils.js?v=5';
+import { avatar, modal } from '../ui.js?v=5';
+import { icon } from '../icons.js?v=5';
 
 const WHO = [['everybody', 'Все'], ['contacts', 'Контакты'], ['nobody', 'Никто']];
 const PRIV = [['lastSeen', 'Время визита'], ['photo', 'Фото профиля'], ['bio', 'О себе'], ['messages', 'Кто может писать'], ['groupInvites', 'Приглашения в группы'], ['phone', 'Телефон']];
+
+function seg(items, current, onpick) {
+  const box = h('div', { class: 'seg' });
+  const btns = items.map(([v, label]) => {
+    const b = h('button', { class: v === current ? 'on' : '', onclick: () => { btns.forEach(x => x.classList.remove('on')); b.classList.add('on'); onpick(v); } }, label);
+    return b;
+  });
+  box.append(...btns);
+  return box;
+}
+
+function row(label, hint, control) {
+  return h('div', { class: 'set-row' },
+    h('div', { class: 'lbl' }, h('div', {}, h('span', {}, label), hint ? h('small', {}, hint) : null)),
+    control);
+}
+
+function section(ico, title, help, ...kids) {
+  return h('section', { class: 'set-section' },
+    h('h3', {}, icon(ico, 20), title),
+    help ? h('p', { class: 'set-help' }, help) : null,
+    ...kids);
+}
 
 export function mount(root) {
   const devices = h('div', {}, 'Загрузка…'), privBox = h('div', {}, 'Загрузка…'), blocked = h('div', { class: 'list' });
 
   const ghost = h('input', { type: 'checkbox', checked: settings.ghost, onchange: e => saveSettings({ ghost: e.target.checked }) });
   const poll = h('input', { type: 'number', min: 10, max: 300, value: settings.pollSec, style: 'width:90px', onchange: e => saveSettings({ pollSec: Math.min(300, Math.max(10, +e.target.value || 30)) }) });
-  const theme = h('select', { onchange: e => saveSettings({ theme: e.target.value }) }, [['auto', 'Системная'], ['light', 'Светлая'], ['dark', 'Тёмная']].map(([v, t]) => h('option', { value: v, selected: settings.theme === v }, t)));
   const accent = h('input', { type: 'color', value: settings.accent, onchange: e => saveSettings({ accent: e.target.value }) });
   const api_ = h('input', { class: 'full', value: localStorage.getItem('tm_api') || '/api', onchange: e => { localStorage.setItem('tm_api', e.target.value.trim() || '/api'); toast('Адрес API сохранён'); } });
 
@@ -25,10 +47,10 @@ export function mount(root) {
         await api('POST', '/auth/password/change', hasPw ? { currentPassword: cur.value, newPassword: nw.value } : { newPassword: nw.value });
         auth.set({ ...auth.data, user: { ...auth.data.user, hasPassword: true } }); md.close(); toast('Пароль сохранён');
       } catch (e) { toast(e.message); }
-    } }, 'Сохранить');
+    } }, icon('check', 18), 'Сохранить');
     const rm = hasPw ? h('button', { class: 'btn danger', onclick: async () => {
       try { await api('POST', '/auth/password/remove', { password: cur.value }); auth.set({ ...auth.data, user: { ...auth.data.user, hasPassword: false } }); md.close(); toast('Пароль убран'); } catch (e) { toast(e.message); }
-    } }, 'Убрать') : null;
+    } }, icon('trash', 18), 'Убрать') : null;
     const md = modal(hasPw ? 'Смена пароля' : 'Установить пароль', h('div', { class: 'list', style: 'gap:8px' }, hasPw ? cur : null, nw,
       h('div', { class: 'muted small' }, 'Другие устройства выйдут из аккаунта.')), [rm, ok]);
   }
@@ -36,39 +58,49 @@ export function mount(root) {
   async function loadBlocked() {
     try {
       const r = await api('GET', '/blocked');
-      blocked.replaceChildren(...(r.users.length ? r.users.map(u => h('div', { class: 'li' }, avatar(u.avatarUrl, u.displayName, 36), h('div', { class: 'grow' }, h('div', { class: 't' }, u.displayName), h('div', { class: 's' }, '@' + u.username)),
-        h('button', { class: 'btn sm', onclick: async () => { try { await api('DELETE', '/blocked/' + u.id); loadBlocked(); } catch (e) { toast(e.message); } } }, 'Разблокировать'))) : [h('div', { class: 'muted' }, 'Никого')]));
+      blocked.replaceChildren(...(r.users.length ? r.users.map(u => h('div', { class: 'dev' }, avatar(u.avatarUrl, u.displayName, 36),
+        h('span', { class: 'grow' }, h('div', { class: 't' }, u.displayName), h('div', { class: 's' }, '@' + u.username)),
+        h('button', { class: 'btn sm', onclick: async () => { try { await api('DELETE', '/blocked/' + u.id); loadBlocked(); } catch (e) { toast(e.message); } } }, icon('check', 16), 'Разблокировать'))) : [h('div', { class: 'muted' }, 'Никого')]));
     } catch (e) { blocked.textContent = e.message; }
   }
 
-  root.append(h('div', { class: 'page' }, h('div', { class: 'page-in' },
-    h('h2', {}, 'Настройки'),
-    h('h3', {}, '👻 Режим призрака'),
-    h('div', { class: 'card' },
-      h('label', { class: 'switch' }, ghost, ' Включить'),
-      h('ul', { class: 'muted small' },
-        h('li', {}, 'WebSocket не открывается — вас нет «в сети»'),
-        h('li', {}, 'прочтение, «печатает» и просмотры не отправляются'),
-        h('li', {}, 'сообщения подтягиваются опросом')),
-      h('div', { class: 'inline' }, 'Обновление раз в', poll, 'сек (30 = 0.5 мин)'),
-      h('p', { class: 'muted small' }, 'Сервер всё равно видит обращения устройства: «последний визит» в списке сеансов может обновляться.')),
-    h('h3', {}, 'Оформление'),
-    h('div', { class: 'inline' }, theme, accent),
-    h('h3', {}, 'Приватность аккаунта'), privBox,
-    h('h3', {}, 'Заблокированные'), blocked,
-    h('h3', {}, 'Безопасность'),
-    h('div', { class: 'inline' },
-      h('button', { class: 'btn', onclick: passwordModal }, auth.data.user.hasPassword ? 'Сменить пароль' : 'Установить пароль'),
-      h('button', { class: 'btn', onclick: async () => { try { const r = await api('POST', '/auth/recovery-code'); modal('Код восстановления', h('div', {}, h('p', { class: 'pname' }, r.recoveryCode), h('p', { class: 'muted' }, 'Сохраните его: показывается один раз, старый код больше не работает.'))); } catch (e) { toast(e.message); } } }, 'Новый код восстановления')),
-    h('h3', {}, 'Устройства'), devices,
-    h('div', { class: 'inline', style: 'margin-top:8px' }, h('button', { class: 'btn', onclick: async () => { try { await api('DELETE', '/auth/devices'); toast('Остальные сеансы завершены'); loadDevices(); } catch (e) { toast(e.message); } } }, 'Завершить остальные')),
-    h('h3', {}, 'Сервер'), api_, h('div', { class: 'muted small' }, 'Адрес API (прокси). По умолчанию /api; для отдельного воркера: https://…workers.dev/api'),
-    h('p', {}, h('button', { class: 'btn danger', onclick: () => logout() }, 'Выйти')))));
+  const u = auth.data.user;
+  const head = h('div', { class: 'set-head' },
+    avatar(u.avatarUrl, u.displayName, 56),
+    h('div', {}, h('h2', { style: 'margin:0' }, 'Настройки'), h('p', {}, '@' + (u.username || 'user'))));
+
+  const ghostCard = section('ghost', 'Режим призрака', 'Вас нет «в сети»: socket не открывается, прочтение и «печатает» не отправляются. Сообщения подтягиваются опросом.',
+    row('Включить', null, ghost),
+    row('Обновление', '10–300 секунд', poll));
+
+  const designCard = section('palette', 'Оформление', 'Размер интерфейса и тему можно менять прямо здесь — изменения применяются сразу.',
+    row('Размер', 'Компактный / обычный / крупный', seg([['compact', 'Компакт'], ['normal', 'Обычный'], ['large', 'Крупный']], settings.scale || 'large', v => saveSettings({ scale: v }))),
+    row('Тема', null, seg([['auto', 'Системная'], ['light', 'Светлая'], ['dark', 'Тёмная']], settings.theme, v => saveSettings({ theme: v }))),
+    row('Акцент', null, accent));
+
+  root.append(h('div', { class: 'page' }, h('div', { class: 'page-in' }, head,
+    h('div', { class: 'set-grid' },
+      ghostCard,
+      designCard,
+      section('shield', 'Приватность аккаунта', 'Кто видит ваши данные.', privBox),
+      section('users', 'Заблокированные', null, blocked),
+      section('lock', 'Безопасность', null,
+        h('div', { class: 'set-actions' },
+          h('button', { class: 'btn', onclick: passwordModal }, icon('lock', 18), u.hasPassword ? 'Сменить пароль' : 'Установить пароль'),
+          h('button', { class: 'btn', onclick: async () => { try { const r = await api('POST', '/auth/recovery-code'); modal('Код восстановления', h('div', {}, h('p', { class: 'pname' }, r.recoveryCode), h('p', { class: 'muted' }, 'Сохраните его: показывается один раз, старый код больше не работает.'))); } catch (e) { toast(e.message); } } }, icon('shield', 18), 'Новый код восстановления'))),
+      section('devices', 'Устройства', null, devices,
+        h('div', { class: 'set-actions' }, h('button', { class: 'btn', onclick: async () => { try { await api('DELETE', '/auth/devices'); toast('Остальные сеансы завершены'); loadDevices(); } catch (e) { toast(e.message); } } }, icon('devices', 18), 'Завершить остальные'))),
+      section('server', 'Сервер', null,
+        api_,
+        h('p', { class: 'muted small' }, 'Прокси /api, свой воркер или ADC. По умолчанию: /api.'),
+        h('a', { class: 'set-link', href: 'https://slimchat.me/api/', target: '_blank', rel: 'noopener noreferrer' }, 'Документация API SlimChat ↗')),
+      h('div', { class: 'set-actions' }, h('button', { class: 'btn danger', onclick: () => logout() }, icon('logout', 18), 'Выйти'))))));
 
   async function loadDevices() {
     try {
       const r = await api('GET', '/auth/devices');
-      devices.replaceChildren(...r.devices.map(d => h('div', { class: 'dev' }, h('span', {}, `${d.platform || '?'} · ${fmtTime(d.lastSeenAt)}${d.isCurrent ? ' · это устройство' : ''}`),
+      devices.replaceChildren(...r.devices.map(d => h('div', { class: 'dev' },
+        h('span', { class: 'grow' }, `${d.platform || '?'} · ${fmtTime(d.lastSeenAt)}${d.isCurrent ? ' · это устройство' : ''}`),
         d.isCurrent ? null : h('button', { class: 'btn sm', onclick: async () => { try { await api('DELETE', '/auth/devices/' + d.id); loadDevices(); } catch (e) { toast(e.message); } } }, 'Завершить'))));
     } catch (e) { devices.textContent = e.message; }
   }
