@@ -1,5 +1,5 @@
-import { CONFIG } from './config.js?v=14';
-import { bus } from './utils.js?v=14';
+import { CONFIG } from './config.js?v=15';
+import { bus } from './utils.js?v=15';
 
 const KEY = 'tm_auth';
 export const auth = {
