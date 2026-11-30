@@ -1,10 +1,11 @@
-import { h, fmtTime } from '../utils.js?v=12';
-import { mediaUrl } from '../api.js?v=12';
-import { giftById } from '../gifts.js?v=12';
-import { go } from '../router2.js?v=12';
-import { avatar } from '../ui.js?v=12';
-import { icon } from '../icons.js?v=12';
-import { formatText } from '../format.js?v=12';
+import { h, fmtTime } from '../utils.js?v=13';
+import { mediaUrl } from '../api.js?v=13';
+import { giftById } from '../gifts.js?v=13';
+import { go } from '../router2.js?v=13';
+import { avatar } from '../ui.js?v=13';
+import { icon } from '../icons.js?v=13';
+import { isLocalRead } from '../localread.js?v=13';
+import { formatText } from '../format.js?v=13';
 
 export const linkify = text => formatText(text);
 
@@ -81,10 +82,11 @@ export function renderMessage(m, X) {
   const c = X.chat, mine = m.senderId === X.me.id;
   const q = m.replyTo || (m.replyToId && X.byId(m.replyToId));
   const react = Object.entries(m.reactions || {}).filter(([, u]) => u.length);
+  const local = c.type === 'dm' && isLocalRead(c.id, m.seq);
   const ticks = mine && c.type === 'dm'
     ? h('span', { class: 'tick', title: c.othersReadSeq >= m.seq ? 'Прочитано' : 'Отправлено' }, icon(c.othersReadSeq >= m.seq ? 'checks' : 'check', 14))
-    : null;
-  const row = h('div', { class: 'row' + (mine ? ' mine' : ''), 'data-id': m.id },
+    : (!mine && local ? h('span', { class: 'tick local', title: 'Прочитано локально, без отправки' }, icon('ghost', 14)) : null);
+  const row = h('div', { class: 'row' + (mine ? ' mine' : '') + (!mine && local ? ' localread' : ''), 'data-id': m.id },
     h('div', { class: 'bubble' },
       !mine && c.type !== 'dm' ? h('div', { class: 'sname' }, m.senderName) : null,
       q ? h('div', { class: 'quote', onclick: () => X.acts.jump(q.id) }, h('b', {}, q.senderName || ''), ' ', (q.body || '📎').slice(0, 80)) : null,

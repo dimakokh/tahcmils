@@ -1,2 +1,2 @@
 // Обратная совместимость: актуальная реализация в router2.js
-export * from './router2.js?v=12';
+export * from './router2.js?v=13';

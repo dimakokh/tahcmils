@@ -1,13 +1,14 @@
-import { api, auth } from '../api.js?v=12';
-import { h, fmtTime, fmtDay, uid, bus, toast, copyText } from '../utils.js?v=12';
-import { state, getMsgs, upsert, removeMsg, chatTitle, isSaved } from '../state.js?v=12';
-import { loadChats, syncChat, markRead, sendTyping, isGhost, nextPollIn, refreshNow } from '../live.js?v=12';
-import { settings, saveSettings } from '../settings.js?v=12';
-import { go, url } from '../router2.js?v=12';
-import { icon, iconButton } from '../icons.js?v=12';
-import { avatar, contextMenu, confirmBox, modal, ibtn } from '../ui.js?v=12';
-import { renderMessage } from '../components/message.js?v=12';
-import { giftModal, pollModal, scheduleModal, scheduledModal, searchModal, pinsModal, groupInfo, newGroupModal, joinByLink } from '../components/modals.js?v=12';
+import { api, auth } from '../api.js?v=13';
+import { h, fmtTime, fmtDay, uid, bus, toast, copyText } from '../utils.js?v=13';
+import { state, getMsgs, upsert, removeMsg, chatTitle, isSaved } from '../state.js?v=13';
+import { loadChats, syncChat, markRead, sendTyping, isGhost, nextPollIn, refreshNow } from '../live.js?v=13';
+import { settings, saveSettings } from '../settings.js?v=13';
+import { markLocal, localUnread } from '../localread.js?v=13';
+import { go, url } from '../router2.js?v=13';
+import { icon, iconButton } from '../icons.js?v=13';
+import { avatar, contextMenu, confirmBox, modal, ibtn } from '../ui.js?v=13';
+import { renderMessage } from '../components/message.js?v=13';
+import { giftModal, pollModal, scheduleModal, scheduledModal, searchModal, pinsModal, groupInfo, newGroupModal, joinByLink } from '../components/modals.js?v=13';
 
 const TTLS = [[0, 'выкл'], [60, '1 мин'], [3600, '1 ч'], [86400, '1 день'], [604800, '1 нед']];
 
@@ -57,6 +58,7 @@ export function mount(root, ctx) {
     arr.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
     items.replaceChildren(...arr.map(c => {
       const lm = c.lastMessage;
+      const unread = localUnread(c.id, state.msgs.get(c.id), me.id, c.unread);
       return h('a', { href: url('/web/dialogs/' + c.id), class: 'item' + (c.id === state.current ? ' active' : ''), onclick: e => openFromList(e, c.id) },
         avatar(c.type === 'dm' ? c.peer?.avatarUrl : c.avatarUrl, chatTitle(c)),
         h('div', { class: 'ib' },
@@ -66,7 +68,7 @@ export function mount(root, ctx) {
               isSaved(c) ? h('span', { class: 'fav' }, icon('starFilled', 13)) : null, chatTitle(c))),
             h('span', { class: 'itime' }, lm ? fmtTime(lm.createdAt) : '')),
           h('div', { class: 'ib2' }, h('span', { class: 'ilast' }, lm ? ((c.type !== 'dm' && lm.senderName && !lm.isSystem ? lm.senderName + ': ' : '') + (lm.body || '')) : 'Нет сообщений'),
-            c.unread ? h('span', { class: 'badge' + (c.notifMuted ? ' muted' : '') }, c.unread) : null)));
+            unread ? h('span', { class: 'badge' + (c.notifMuted ? ' muted' : '') }, unread) : null)));
     }));
     if (!arr.length) items.append(h('div', { class: 'muted pad' }, showArchived ? 'Архив пуст' : 'Диалогов нет'));
   }
@@ -182,7 +184,10 @@ export function mount(root, ctx) {
     msgsEl.replaceChildren(...nodes);
     if (near) msgsEl.scrollTop = msgsEl.scrollHeight;
     const last = arr[arr.length - 1];
-    if (last && !isGhost() && !document.hidden && last.seq > (readSent[c.id] ?? c.lastReadSeq)) { readSent[c.id] = last.seq; markRead(c.id, last.seq); }
+    if (last && !document.hidden) {
+      if (settings.localRead) { markLocal(c.id, last.seq); renderList(); }
+      else if (!isGhost() && last.seq > (readSent[c.id] ?? c.lastReadSeq)) { readSent[c.id] = last.seq; markRead(c.id, last.seq); }
+    }
   }
 
   async function loadOlder() {

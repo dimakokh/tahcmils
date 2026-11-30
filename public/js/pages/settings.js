@@ -1,9 +1,9 @@
-import { api, auth, logout } from '../api.js?v=12';
-import { CONFIG } from '../config.js?v=12';
-import { settings, saveSettings } from '../settings.js?v=12';
-import { h, fmtTime, toast } from '../utils.js?v=12';
-import { avatar, modal } from '../ui.js?v=12';
-import { icon } from '../icons.js?v=12';
+import { api, auth, logout } from '../api.js?v=13';
+import { CONFIG } from '../config.js?v=13';
+import { settings, saveSettings } from '../settings.js?v=13';
+import { h, fmtTime, toast } from '../utils.js?v=13';
+import { avatar, modal } from '../ui.js?v=13';
+import { icon } from '../icons.js?v=13';
 
 const WHO = [['everybody', 'Все'], ['contacts', 'Контакты'], ['nobody', 'Никто']];
 const PRIV = [['lastSeen', 'Время визита'], ['photo', 'Фото профиля'], ['bio', 'О себе'], ['messages', 'Кто может писать'], ['groupInvites', 'Приглашения в группы'], ['phone', 'Телефон']];
@@ -35,6 +35,7 @@ export function mount(root) {
   const devices = h('div', {}, 'Загрузка…'), privBox = h('div', {}, 'Загрузка…'), blocked = h('div', { class: 'list' });
 
   const ghost = h('input', { type: 'checkbox', checked: settings.ghost, onchange: e => saveSettings({ ghost: e.target.checked }) });
+  const localRead = h('input', { type: 'checkbox', checked: settings.localRead, onchange: e => saveSettings({ localRead: e.target.checked }) });
   const poll = h('input', { type: 'number', min: 10, max: 300, value: settings.pollSec, style: 'width:90px', onchange: e => saveSettings({ pollSec: Math.min(300, Math.max(10, +e.target.value || 30)) }) });
   const ACCENTS = ['#5b6cff', '#e5484d', '#2fa56a', '#f5a623', '#8b5cf6', '#06b6d4'];
   const swatches = h('div', { class: 'swatches' });
@@ -83,7 +84,8 @@ export function mount(root) {
 
   const ghostCard = section('ghost', 'Режим призрака', 'Вас нет «в сети»: socket не открывается, прочтение и «печатает» не отправляются. Сообщения подтягиваются опросом.',
     row('Включить', null, ghost),
-    row('Обновление', '10–300 секунд', poll));
+    row('Обновление', '10–300 секунд', poll),
+    row('Локальное прочтение', 'По умолчанию включено: просмотренные сообщения помечаются только локально, без отправки прочтения на сервер', localRead));
 
   const designCard = section('palette', 'Оформление', 'Размер интерфейса и тему можно менять прямо здесь — изменения применяются сразу.',
     row('Размер', 'Компактный / обычный / крупный', seg([['compact', 'Компакт'], ['normal', 'Обычный'], ['large', 'Крупный']], settings.scale || 'large', v => saveSettings({ scale: v }))),

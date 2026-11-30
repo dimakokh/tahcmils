@@ -163,6 +163,9 @@ body{font-size:16px}
 .ghost-info .ibtn:disabled{opacity:.45}
 .meta .tick{display:inline-flex;align-items:center;color:inherit}
 .meta .tick .ico{width:14px;height:14px}
+.meta .tick.local{color:color-mix(in srgb,var(--accent) 68%,#000)}
+.row.localread .bubble{filter:brightness(.92)}
+.row.mine.localread .bubble{filter:brightness(.88)}
 .ghost-info .ico,.nowrite .ico,.pinbar .ico{width:14px;height:14px}
 .bar-note .inline .ico{width:14px;height:14px}
 .meta .ico{width:12px;height:12px}
@@ -201,8 +204,9 @@ html,body{max-width:100%;overflow-x:hidden}
 #app,.shell,.view,.dlg,.dlist,.items,.thread,.msgs,.page{min-width:0;max-width:100%;overflow-x:hidden}
 
 /* Кнопка действий не выходит за пределы сообщения */
-.mbtn{right:6px!important;left:auto!important;top:6px!important;display:grid!important;opacity:.85;background:var(--surface2);border-radius:50%;box-shadow:var(--shadow);transition:opacity .15s,transform .15s}
-.row:hover .mbtn,.row:focus-within .mbtn{opacity:1;transform:scale(1.06)}
+.mbtn{right:6px!important;left:auto!important;top:6px!important;display:none;opacity:1;background:var(--surface2);border-radius:50%;box-shadow:var(--shadow)}
+.row.mine .mbtn{left:6px!important;right:auto!important}
+.row:hover .mbtn,.row:focus-within .mbtn{display:grid;transform:scale(1.06)}
 .bubble{padding-right:34px}
 @media(max-width:600px){.set-row{flex-wrap:wrap}}
 
