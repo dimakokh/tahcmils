@@ -1,12 +1,12 @@
-import { h, fmtTime } from '../utils.js?v=8';
-import { mediaUrl } from '../api.js?v=8';
-import { giftById } from '../gifts.js?v=8';
-import { go } from '../router2.js?v=8';
-import { avatar } from '../ui.js?v=8';
-import { icon } from '../icons.js?v=8';
+import { h, fmtTime } from '../utils.js?v=9';
+import { mediaUrl } from '../api.js?v=9';
+import { giftById } from '../gifts.js?v=9';
+import { go } from '../router2.js?v=9';
+import { avatar } from '../ui.js?v=9';
+import { icon } from '../icons.js?v=9';
+import { formatText } from '../format.js?v=9';
 
-const URL_RE = /(https?:\/\/[^\s<]+)/g;
-export const linkify = text => text.split(URL_RE).map((p, i) => i % 2 ? h('a', { href: p, target: '_blank', rel: 'noopener noreferrer' }, p) : p);
+export const linkify = text => formatText(text);
 
 function attEl(a) {
   const mk = (tag, attrs) => { const el = h(tag, attrs); mediaUrl(a.storageKey).then(u => { el.src = u; }).catch(() => el.replaceWith(h('div', { class: 'muted' }, '⚠ не загрузилось'))); return el; };
@@ -81,7 +81,7 @@ export function renderMessage(m, X) {
       !mine && c.type !== 'dm' ? h('div', { class: 'sname' }, m.senderName) : null,
       q ? h('div', { class: 'quote', onclick: () => X.acts.jump(q.id) }, h('b', {}, q.senderName || ''), ' ', (q.body || '📎').slice(0, 80)) : null,
       ...(m.attachments || []).map(attEl),
-      m.giftId ? giftCard(m, X) : (m.body ? h('div', { class: 'text' }, linkify(m.body)) : null),
+      m.giftId ? giftCard(m, X) : (m.body ? h('div', { class: 'text' }, ...formatText(m.body)) : null),
       m.poll ? pollEl(m, X) : null,
       react.length ? h('div', { class: 'reacts' }, react.map(([e, u]) => h('span', { class: 'react' + (u.includes(X.me.id) ? ' me' : ''), onclick: () => X.acts.react(m, e) }, e + ' ' + u.length))) : null,
       h('div', { class: 'meta inline' }, fmtTime(m.createdAt) + (m.editedAt ? ' · изм.' : '') + ticks,

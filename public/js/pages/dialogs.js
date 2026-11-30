@@ -1,13 +1,13 @@
-import { api, auth } from '../api.js?v=8';
-import { h, fmtTime, fmtDay, uid, bus, toast, copyText } from '../utils.js?v=8';
-import { state, getMsgs, upsert, removeMsg, chatTitle, isSaved } from '../state.js?v=8';
-import { loadChats, syncChat, markRead, sendTyping, isGhost, nextPollIn } from '../live.js?v=8';
-import { settings, saveSettings } from '../settings.js?v=8';
-import { go, url } from '../router2.js?v=8';
-import { icon, iconButton } from '../icons.js?v=8';
-import { avatar, contextMenu, confirmBox, modal, ibtn } from '../ui.js?v=8';
-import { renderMessage } from '../components/message.js?v=8';
-import { giftModal, pollModal, scheduleModal, scheduledModal, searchModal, pinsModal, groupInfo, newGroupModal, joinByLink } from '../components/modals.js?v=8';
+import { api, auth } from '../api.js?v=9';
+import { h, fmtTime, fmtDay, uid, bus, toast, copyText } from '../utils.js?v=9';
+import { state, getMsgs, upsert, removeMsg, chatTitle, isSaved } from '../state.js?v=9';
+import { loadChats, syncChat, markRead, sendTyping, isGhost, nextPollIn } from '../live.js?v=9';
+import { settings, saveSettings } from '../settings.js?v=9';
+import { go, url } from '../router2.js?v=9';
+import { icon, iconButton } from '../icons.js?v=9';
+import { avatar, contextMenu, confirmBox, modal, ibtn } from '../ui.js?v=9';
+import { renderMessage } from '../components/message.js?v=9';
+import { giftModal, pollModal, scheduleModal, scheduledModal, searchModal, pinsModal, groupInfo, newGroupModal, joinByLink } from '../components/modals.js?v=9';
 
 const TTLS = [[0, 'выкл'], [60, '1 мин'], [3600, '1 ч'], [86400, '1 день'], [604800, '1 нед']];
 
@@ -33,7 +33,7 @@ export function mount(root, ctx) {
   const pinBar = h('div', { class: 'pinbar hidden' });
   const msgsEl = h('div', { class: 'msgs' });
   const noteBar = h('div', { class: 'bar-note hidden' });
-  const input = h('textarea', { rows: 1, placeholder: 'Сообщение…', onkeydown: onKey, oninput: onTyping });
+  const input = h('textarea', { rows: 1, placeholder: 'Сообщение…', title: 'Разметка: **жирный** · *курсив* · ~~зачёркнутый~~ · ||спойлер|| · `код` · [подпись](https://slimchat.me/web/) · блок кода ```python ... ```', onkeydown: onKey, oninput: onTyping });
   const fileInp = h('input', { type: 'file', multiple: true, class: 'hidden', onchange: e => uploadFiles([...e.target.files]) });
   const plus = ibtn('＋', 'Ещё', plusMenu);
   const fileBtn = h('label', { class: 'ibtn', title: 'Файл' }); fileBtn.append(icon('attach', 22), fileInp);

@@ -164,3 +164,37 @@ body{font-size:16px}
 .balance .ico{color:var(--accent)}
 .gp .ico,.gmeta .ico,.gs .ico{color:var(--accent)}
 
+/* Форматирование сообщений */
+.text a{color:var(--accent);text-decoration:underline}
+.row.mine .text a{color:inherit}
+.text .ic{background:var(--surface2);border-radius:6px;padding:1px 5px;font:13px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace}
+.code-wrap{margin:6px 0;max-width:100%;border-radius:12px;overflow:hidden;background:var(--surface2);border:1px solid var(--line)}
+.code-head{display:flex;justify-content:space-between;align-items:center;padding:3px 6px 3px 12px;color:var(--muted);font:12px ui-monospace,SFMono-Regular,Consolas,monospace}
+.code-head .ibtn,.code-copy{width:28px;height:28px;background:none;border-radius:8px;font-size:14px}
+.code{margin:0;padding:10px 12px;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace}
+.spoiler{background:var(--text);color:transparent;border-radius:5px;padding:0 4px;cursor:pointer;user-select:none}
+.spoiler>*{color:transparent!important}
+.spoiler.shown{background:var(--surface2);color:inherit;user-select:auto}
+.spoiler.shown>*{color:inherit!important}
+
+/* Акцент: готовые цвета */
+.swatches{display:flex;gap:6px;flex-wrap:wrap}
+.swatch{width:28px;height:28px;border:2px solid transparent;border-radius:50%;cursor:pointer;box-shadow:var(--shadow)}
+.swatch.on{border-color:var(--text);transform:scale(1.12)}
+input[type=color]{width:42px;height:34px;padding:2px}
+
+/* Скролл в акцентном цвете, без горизонтальной прокрутки */
+*{scrollbar-width:thin;scrollbar-color:var(--accent) transparent}
+::-webkit-scrollbar{width:9px;height:9px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--accent);border:2px solid transparent;background-clip:padding-box;border-radius:99px}
+::-webkit-scrollbar-thumb:hover{filter:brightness(1.15)}
+html,body{max-width:100%;overflow-x:hidden}
+#app,.shell,.view,.dlg,.dlist,.items,.thread,.msgs,.page{min-width:0;max-width:100%;overflow-x:hidden}
+
+/* Кнопка действий не выходит за пределы сообщения */
+.mbtn{right:6px!important;left:auto!important;top:6px!important;display:grid!important;opacity:.35;background:var(--surface2);border-radius:50%;box-shadow:var(--shadow);transition:opacity .15s}
+.row:hover .mbtn,.row:focus-within .mbtn{opacity:1}
+.bubble{padding-right:34px}
+@media(max-width:600px){.set-row{flex-wrap:wrap}}
+

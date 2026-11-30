@@ -1,9 +1,9 @@
-import { api, auth, logout } from '../api.js?v=8';
-import { CONFIG } from '../config.js?v=8';
-import { settings, saveSettings } from '../settings.js?v=8';
-import { h, fmtTime, toast } from '../utils.js?v=8';
-import { avatar, modal } from '../ui.js?v=8';
-import { icon } from '../icons.js?v=8';
+import { api, auth, logout } from '../api.js?v=9';
+import { CONFIG } from '../config.js?v=9';
+import { settings, saveSettings } from '../settings.js?v=9';
+import { h, fmtTime, toast } from '../utils.js?v=9';
+import { avatar, modal } from '../ui.js?v=9';
+import { icon } from '../icons.js?v=9';
 
 const WHO = [['everybody', 'Все'], ['contacts', 'Контакты'], ['nobody', 'Никто']];
 const PRIV = [['lastSeen', 'Время визита'], ['photo', 'Фото профиля'], ['bio', 'О себе'], ['messages', 'Кто может писать'], ['groupInvites', 'Приглашения в группы'], ['phone', 'Телефон']];
@@ -36,7 +36,18 @@ export function mount(root) {
 
   const ghost = h('input', { type: 'checkbox', checked: settings.ghost, onchange: e => saveSettings({ ghost: e.target.checked }) });
   const poll = h('input', { type: 'number', min: 10, max: 300, value: settings.pollSec, style: 'width:90px', onchange: e => saveSettings({ pollSec: Math.min(300, Math.max(10, +e.target.value || 30)) }) });
-  const accent = h('input', { type: 'color', value: settings.accent, onchange: e => saveSettings({ accent: e.target.value }) });
+  const ACCENTS = ['#5b6cff', '#e5484d', '#2fa56a', '#f5a623', '#8b5cf6', '#06b6d4'];
+  const swatches = h('div', { class: 'swatches' });
+  const accent = h('input', { type: 'color', value: settings.accent, title: 'Свой цвет акцента' });
+  function drawSwatches() {
+    swatches.replaceChildren(...ACCENTS.map(c => h('button', {
+      class: 'swatch' + (settings.accent.toLowerCase() === c ? ' on' : ''),
+      style: `background:${c}`, title: c, 'aria-label': c,
+      onclick: () => { accent.value = c; saveSettings({ accent: c }); drawSwatches(); }
+    })));
+  }
+  accent.addEventListener('change', e => { saveSettings({ accent: e.target.value }); drawSwatches(); });
+  drawSwatches();
   const api_ = h('input', { class: 'full', value: CONFIG.API, onchange: e => { CONFIG.API = e.target.value; api_.value = CONFIG.API; toast('Адрес API сохранён'); } });
 
   function passwordModal() {
@@ -77,7 +88,7 @@ export function mount(root) {
   const designCard = section('palette', 'Оформление', 'Размер интерфейса и тему можно менять прямо здесь — изменения применяются сразу.',
     row('Размер', 'Компактный / обычный / крупный', seg([['compact', 'Компакт'], ['normal', 'Обычный'], ['large', 'Крупный']], settings.scale || 'large', v => saveSettings({ scale: v }))),
     row('Тема', null, seg([['auto', 'Системная'], ['light', 'Светлая'], ['dark', 'Тёмная']], settings.theme, v => saveSettings({ theme: v }))),
-    row('Акцент', null, accent));
+    row('Акцент', 'Готовые цвета или свой', h('div', { class: 'inline' }, swatches, accent)));
 
   root.append(h('div', { class: 'page' }, h('div', { class: 'page-in' }, head,
     h('div', { class: 'set-grid' },
