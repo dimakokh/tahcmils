@@ -3,7 +3,10 @@
 const BASE = location.pathname.startsWith('/tahcmils/') || location.pathname === '/tahcmils' ? '/tahcmils' : '';
 
 export function url(path) {
-  return path && path.startsWith('/') ? BASE + path : path;
+  if (!path || !path.startsWith('/')) return path;
+  // Уже префиксованный путь (например, href из меню) не добавляем второй раз
+  if (BASE && (path === BASE || path.startsWith(BASE + '/'))) return path;
+  return BASE + path;
 }
 
 const routes = [];
