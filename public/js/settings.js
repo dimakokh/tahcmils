@@ -1,5 +1,5 @@
-import { CONFIG } from './config.js?v=17';
-import { bus } from './utils.js?v=17';
+import { CONFIG } from './config.js?v=18';
+import { bus } from './utils.js?v=18';
 
 const KEY = 'tm_settings';
 const def = { ghost: false, localRead: true, pollSec: CONFIG.GHOST_DEFAULT_POLL_SEC, theme: 'auto', accent: '#5b6cff', scale: 'large' };

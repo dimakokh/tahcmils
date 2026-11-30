@@ -1,14 +1,14 @@
-import { api, auth } from '../api.js?v=17';
-import { h, fmtTime, fmtDay, uid, bus, toast, copyText } from '../utils.js?v=17';
-import { state, getMsgs, upsert, removeMsg, chatTitle, isSaved } from '../state.js?v=17';
-import { loadChats, syncChat, markRead, sendTyping, isGhost, nextPollIn, refreshNow } from '../live.js?v=17';
-import { settings, saveSettings } from '../settings.js?v=17';
-import { markLocal, localUnread } from '../localread.js?v=17';
-import { go, url } from '../router2.js?v=17';
-import { icon, iconButton } from '../icons.js?v=17';
-import { avatar, contextMenu, confirmBox, modal, ibtn } from '../ui.js?v=17';
-import { renderMessage } from '../components/message.js?v=17';
-import { giftModal, pollModal, scheduleModal, scheduledModal, searchModal, pinsModal, groupInfo, newGroupModal, joinByLink } from '../components/modals.js?v=17';
+import { api, auth } from '../api.js?v=18';
+import { h, fmtTime, fmtDay, uid, bus, toast, copyText } from '../utils.js?v=18';
+import { state, getMsgs, upsert, removeMsg, chatTitle, isSaved } from '../state.js?v=18';
+import { loadChats, syncChat, markRead, sendTyping, isGhost, nextPollIn, refreshNow } from '../live.js?v=18';
+import { settings, saveSettings } from '../settings.js?v=18';
+import { markLocal, localUnread } from '../localread.js?v=18';
+import { go, url } from '../router2.js?v=18';
+import { icon, iconButton } from '../icons.js?v=18';
+import { avatar, contextMenu, confirmBox, modal, ibtn } from '../ui.js?v=18';
+import { renderMessage } from '../components/message.js?v=18';
+import { giftModal, pollModal, scheduleModal, scheduledModal, searchModal, pinsModal, groupInfo, newGroupModal, joinByLink } from '../components/modals.js?v=18';
 
 const TTLS = [[0, 'выкл'], [60, '1 мин'], [3600, '1 ч'], [86400, '1 день'], [604800, '1 нед']];
 

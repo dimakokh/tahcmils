@@ -1,37 +1,20 @@
-import { route, go, resolve, url } from './router2.js?v=17';
-import { icon, iconButton } from './icons.js?v=17';
-import { auth, api } from './api.js?v=17';
-import { bus, h } from './utils.js?v=17';
-import { state } from './state.js?v=17';
-import { settings, saveSettings, applyTheme } from './settings.js?v=17';
-import * as live from './live.js?v=17';
-import * as login from './pages/login.js?v=17';
-import * as dialogs from './pages/dialogs.js?v=17';
-import * as profile from './pages/profile.js?v=17';
-import * as me from './pages/me.js?v=17';
-import * as search from './pages/search.js?v=17';
-import * as settingsPage from './pages/settings.js?v=17';
+import { route, go, resolve, url } from './router2.js?v=18';
+import { icon, iconButton } from './icons.js?v=18';
+import { auth, api } from './api.js?v=18';
+import { bus, h } from './utils.js?v=18';
+import { state } from './state.js?v=18';
+import { settings, saveSettings, applyTheme } from './settings.js?v=18';
+import * as live from './live.js?v=18';
+import * as login from './pages/login.js?v=18';
+import * as dialogs from './pages/dialogs.js?v=18';
+import * as profile from './pages/profile.js?v=18';
+import * as me from './pages/me.js?v=18';
+import * as search from './pages/search.js?v=18';
+import * as settingsPage from './pages/settings.js?v=18';
 
 applyTheme();
 const root = document.getElementById('app');
 let cur = null, shell = null, view = null, coinEl = null, ghostBtn = null, coinTimer = null;
-
-// Маркер фокуса надёжен и для мыши, и для клавиатуры/тач-экранов.
-document.addEventListener('focusin', e => {
-  const el = e.target;
-  if (!el.matches?.('input:not([type=checkbox]):not([type=file]),textarea,select')) return;
-  el.classList.add('is-focused');
-  const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#5b6cff';
-  el.style.setProperty('border-color', accent, 'important');
-  el.style.setProperty('box-shadow', `0 0 0 2px color-mix(in srgb, ${accent} 30%, transparent)`, 'important');
-});
-document.addEventListener('focusout', e => {
-  const el = e.target;
-  if (!el.matches?.('input,textarea,select')) return;
-  el.classList.remove('is-focused');
-  el.style.removeProperty('border-color');
-  el.style.removeProperty('box-shadow');
-});
 
 const NAV = [['/web/dialogs', 'chat', 'Диалоги'], ['/web/search', 'search', 'Поиск'], ['/web/me', 'user', 'Профиль'], ['/web/settings', 'settings', 'Настройки']];
 

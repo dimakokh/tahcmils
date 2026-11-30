@@ -8,6 +8,19 @@ export function h(tag, attrs = {}, ...kids) {
     else if (v === true) e.setAttribute(k, '');
     else if (v !== false && v != null) e.setAttribute(k, v);
   }
+  if (/^(input|textarea|select)$/i.test(tag) && !['checkbox', 'file', 'hidden', 'radio'].includes(e.type)) {
+    e.addEventListener('focus', () => {
+      e.classList.add('is-focused');
+      const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#5b6cff';
+      e.style.setProperty('border-color', accent, 'important');
+      e.style.setProperty('box-shadow', `0 0 0 2px color-mix(in srgb, ${accent} 30%, transparent)`, 'important');
+    });
+    e.addEventListener('blur', () => {
+      e.classList.remove('is-focused');
+      e.style.removeProperty('border-color');
+      e.style.removeProperty('box-shadow');
+    });
+  }
   for (const c of kids.flat()) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(c));
   return e;
 }
