@@ -60,8 +60,10 @@ export function mount(root, ctx) {
     arr.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
     items.replaceChildren(...arr.map(c => {
       const lm = c.lastMessage;
-      const latestSeq = c.lastMessage?.seq || c.lastSeq || 0;
-      const unread = localUnread(c.id, state.msgs.get(c.id), me.id, c.unread, latestSeq);
+      const cachedMessages = state.msgs.get(c.id);
+      const latestSeq = Number(c.lastMessage?.seq) || Number(c.lastSeq) ||
+        (cachedMessages?.reduce((max, m) => Math.max(max, Number(m.seq) || 0), 0) || 0);
+      const unread = localUnread(c.id, cachedMessages, me.id, c.unread, latestSeq);
       return h('a', { href: url('/web/dialogs/' + c.id), class: 'item' + (c.id === state.current ? ' active' : ''), onclick: e => openFromList(e, c.id) },
         avatar(c.type === 'dm' ? c.peer?.avatarUrl : c.avatarUrl, chatTitle(c)),
         h('div', { class: 'ib' },
