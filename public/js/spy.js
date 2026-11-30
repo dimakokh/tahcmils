@@ -141,7 +141,7 @@ export async function rememberMessage(chatId, message, source = 'sync', { saveMe
     message: { ...merged, attachments }, chatTitle: chatTitle(state.chats.find(c => c.id === chatId) || { type: 'group', title: chatId }), deletedAt: null,
     archivedAt: existing?.archivedAt || new Date().toISOString(), source
   };
-  const storedRow = await mutateRow(row.key, latest => ({ ...row, ...(latest?.deletedAt ? { deletedAt: latest.deletedAt, source: latest.source } : {}) }));
+  await mutateRow(row.key, latest => ({ ...row, ...(latest?.deletedAt ? { deletedAt: latest.deletedAt, source: latest.source } : {}) }));
   const withMedia = saveMedia ? await preserveMissingMedia(attachments) : attachments;
   if (withMedia.some((a, i) => a.spyBlob !== attachments[i]?.spyBlob || a.spyMediaError)) {
     const saved = await mutateRow(row.key, latest => latest?.message && ({ ...latest,
