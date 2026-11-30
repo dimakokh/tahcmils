@@ -1,11 +1,11 @@
-import { h, fmtTime } from '../utils.js?v=13';
-import { mediaUrl } from '../api.js?v=13';
-import { giftById } from '../gifts.js?v=13';
-import { go } from '../router2.js?v=13';
-import { avatar } from '../ui.js?v=13';
-import { icon } from '../icons.js?v=13';
-import { isLocalRead } from '../localread.js?v=13';
-import { formatText } from '../format.js?v=13';
+import { h, fmtTime } from '../utils.js?v=14';
+import { mediaUrl } from '../api.js?v=14';
+import { giftById } from '../gifts.js?v=14';
+import { go } from '../router2.js?v=14';
+import { avatar } from '../ui.js?v=14';
+import { icon } from '../icons.js?v=14';
+import { isLocalRead } from '../localread.js?v=14';
+import { formatText } from '../format.js?v=14';
 
 export const linkify = text => formatText(text);
 
@@ -82,7 +82,8 @@ export function renderMessage(m, X) {
   const c = X.chat, mine = m.senderId === X.me.id;
   const q = m.replyTo || (m.replyToId && X.byId(m.replyToId));
   const react = Object.entries(m.reactions || {}).filter(([, u]) => u.length);
-  const local = c.type === 'dm' && isLocalRead(c.id, m.seq);
+  // Призрак показываем только если прочли локально и отметку на сервер не отправляли.
+  const local = c.type === 'dm' && !mine && isLocalRead(c.id, m.seq) && (c.lastReadSeq || 0) < m.seq;
   const ticks = mine && c.type === 'dm'
     ? h('span', { class: 'tick', title: c.othersReadSeq >= m.seq ? 'Прочитано' : 'Отправлено' }, icon(c.othersReadSeq >= m.seq ? 'checks' : 'check', 14))
     : (!mine && local ? h('span', { class: 'tick local', title: 'Прочитано локально, без отправки' }, icon('ghost', 14)) : null);
@@ -91,7 +92,7 @@ export function renderMessage(m, X) {
       !mine && c.type !== 'dm' ? h('div', { class: 'sname' }, m.senderName) : null,
       q ? h('div', { class: 'quote', onclick: () => X.acts.jump(q.id) }, h('b', {}, q.senderName || ''), ' ', (q.body || '📎').slice(0, 80)) : null,
       ...(m.attachments || []).map(attEl),
-      m.giftId ? giftCard(m, X) : (m.body ? h('div', { class: 'text' }, ...formatText(m.body)) : null),
+      m.giftId ? giftCard(m, X) : (m.body ? h('div', { class: 'text' }, ...formatText(m.body, cmd => X.acts.command?.(cmd))) : null),
       m.poll ? pollEl(m, X) : null,
       react.length ? h('div', { class: 'reacts' }, react.map(([e, u]) => h('span', { class: 'react' + (u.includes(X.me.id) ? ' me' : ''), onclick: () => X.acts.react(m, e) }, e + ' ' + u.length))) : null,
       h('div', { class: 'meta inline' }, fmtTime(m.createdAt) + (m.editedAt ? ' · изм.' : ''), ticks,

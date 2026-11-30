@@ -1,14 +1,14 @@
-import { api, auth } from '../api.js?v=13';
-import { h, fmtTime, fmtDay, uid, bus, toast, copyText } from '../utils.js?v=13';
-import { state, getMsgs, upsert, removeMsg, chatTitle, isSaved } from '../state.js?v=13';
-import { loadChats, syncChat, markRead, sendTyping, isGhost, nextPollIn, refreshNow } from '../live.js?v=13';
-import { settings, saveSettings } from '../settings.js?v=13';
-import { markLocal, localUnread } from '../localread.js?v=13';
-import { go, url } from '../router2.js?v=13';
-import { icon, iconButton } from '../icons.js?v=13';
-import { avatar, contextMenu, confirmBox, modal, ibtn } from '../ui.js?v=13';
-import { renderMessage } from '../components/message.js?v=13';
-import { giftModal, pollModal, scheduleModal, scheduledModal, searchModal, pinsModal, groupInfo, newGroupModal, joinByLink } from '../components/modals.js?v=13';
+import { api, auth } from '../api.js?v=14';
+import { h, fmtTime, fmtDay, uid, bus, toast, copyText } from '../utils.js?v=14';
+import { state, getMsgs, upsert, removeMsg, chatTitle, isSaved } from '../state.js?v=14';
+import { loadChats, syncChat, markRead, sendTyping, isGhost, nextPollIn, refreshNow } from '../live.js?v=14';
+import { settings, saveSettings } from '../settings.js?v=14';
+import { markLocal, localUnread } from '../localread.js?v=14';
+import { go, url } from '../router2.js?v=14';
+import { icon, iconButton } from '../icons.js?v=14';
+import { avatar, contextMenu, confirmBox, modal, ibtn } from '../ui.js?v=14';
+import { renderMessage } from '../components/message.js?v=14';
+import { giftModal, pollModal, scheduleModal, scheduledModal, searchModal, pinsModal, groupInfo, newGroupModal, joinByLink } from '../components/modals.js?v=14';
 
 const TTLS = [[0, 'выкл'], [60, '1 мин'], [3600, '1 ч'], [86400, '1 день'], [604800, '1 нед']];
 
@@ -151,6 +151,8 @@ export function mount(root, ctx) {
     menu: msgMenu,
     react: async (m, emoji) => { try { m.reactions = await api('POST', `/chats/${m.chatId}/messages/${m.id}/reactions`, { emoji }); renderMsgs(); } catch (e) { toast(e.message); } },
     jump: id => jump(id),
+    // Команды ботов (/start, /help и т.п.) отправляются тем же текстом, что и нажали.
+    command: text => postText(text, state.current),
     vote: async (m, optId) => {
       const p = m.poll; let ids;
       if (p.multiple) { const s = new Set(p.myVotes || []); s.has(optId) ? s.delete(optId) : s.add(optId); ids = [...s]; }
@@ -186,7 +188,11 @@ export function mount(root, ctx) {
     const last = arr[arr.length - 1];
     if (last && !document.hidden) {
       if (settings.localRead) { markLocal(c.id, last.seq); renderList(); }
-      else if (!isGhost() && last.seq > (readSent[c.id] ?? c.lastReadSeq)) { readSent[c.id] = last.seq; markRead(c.id, last.seq); }
+      if (!isGhost() && last.seq > (readSent[c.id] ?? c.lastReadSeq)) {
+        readSent[c.id] = last.seq;
+        c.lastReadSeq = Math.max(c.lastReadSeq || 0, last.seq);
+        markRead(c.id, last.seq);
+      }
     }
   }
 
@@ -274,6 +280,16 @@ export function mount(root, ctx) {
     if (Date.now() - lastTyping > 3000) { lastTyping = Date.now(); sendTyping(state.current, 'text'); }   // в призраке — ничего не шлёт
   }
 
+  async function postText(text, id) {
+    if (!id || !text) return;
+    const body = { clientMessageId: uid(), body: text };
+    if (replyTo) body.replyToId = replyTo.id;
+    if (opts.silent) body.silent = true;
+    if (opts.ttl) body.ttlSeconds = opts.ttl;
+    try { const m = await api('POST', `/chats/${id}/messages`, body); replyTo = null; renderNote(); afterSend(m); return true; }
+    catch (e) { toast(e.message + (e.retryAfter ? ` (${e.retryAfter} с)` : '')); return false; }
+  }
+
   async function send() {
     const id = state.current, text = input.value.trim(); if (!id || !text) return;
     if (editing) {
@@ -283,12 +299,7 @@ export function mount(root, ctx) {
       return;
     }
     input.value = ''; input.style.height = 'auto';
-    const body = { clientMessageId: uid(), body: text };
-    if (replyTo) body.replyToId = replyTo.id;
-    if (opts.silent) body.silent = true;
-    if (opts.ttl) body.ttlSeconds = opts.ttl;
-    try { const m = await api('POST', `/chats/${id}/messages`, body); replyTo = null; renderNote(); afterSend(m); }
-    catch (e) { input.value = text; toast(e.message + (e.retryAfter ? ` (${e.retryAfter} с)` : '')); }
+    if (!await postText(text, id)) input.value = text;
   }
 
   async function uploadFiles(files) {

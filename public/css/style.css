@@ -5,8 +5,9 @@
 body{background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
 a{color:inherit;text-decoration:none}button{font:inherit}.hidden{display:none!important}.grow{flex:1;min-width:0}.muted{color:var(--muted)}.small{font-size:12px}.pad{padding:16px}.full{width:100%}
 #app{height:100%}
-input,textarea,select{background:var(--surface);border:1px solid transparent;color:var(--text);border-radius:12px;padding:10px 12px;font:inherit;outline:none;max-width:100%}
-input:focus,textarea:focus,select:focus{border-color:var(--accent)}
+input,textarea,select{background:var(--surface);border:1px solid var(--accent);color:var(--text);border-radius:12px;padding:10px 12px;font:inherit;outline:none;max-width:100%}
+input:focus,textarea:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 22%,transparent)}
+input[type=checkbox],input[type=file]{border:0}
 input[type=checkbox]{width:auto;accent-color:var(--accent)}input[type=color]{padding:2px;height:38px;width:52px}
 .btn{background:var(--surface2);color:var(--text);border:0;border-radius:12px;padding:9px 14px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
 .btn:hover{filter:brightness(.96)}.btn.primary{background:var(--accent);color:#fff}.btn.danger{background:var(--danger);color:#fff}.btn:disabled{opacity:.5;cursor:default}.btn.sm{padding:5px 10px;font-size:13px}
@@ -179,6 +180,8 @@ body{font-size:16px}
 .text a{color:var(--accent);text-decoration:underline}
 .row.mine .text a{color:inherit}
 .text .ic{background:var(--surface2);border-radius:6px;padding:1px 5px;font:13px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace}
+.text .cmd{border:1px solid var(--accent);background:var(--surface2);color:var(--accent);border-radius:8px;padding:1px 6px;font:inherit;font-size:.95em;cursor:pointer}
+.row.mine .text .cmd{border-color:#ffffff88;background:#ffffff22;color:inherit}
 .code-wrap{margin:6px 0;max-width:100%;border-radius:12px;overflow:hidden;background:var(--surface2);border:1px solid var(--line)}
 .code-head{display:flex;justify-content:space-between;align-items:center;padding:3px 6px 3px 12px;color:var(--muted);font:12px ui-monospace,SFMono-Regular,Consolas,monospace}
 .code-head .ibtn,.code-copy{width:28px;height:28px;background:none;border-radius:8px;font-size:14px}

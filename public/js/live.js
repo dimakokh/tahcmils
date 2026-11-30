@@ -2,11 +2,11 @@
 //  Обычный режим: WebSocket — мгновенные события, «в сети», «печатает», прочтение.
 //  Режим призрака: WebSocket НЕ открывается вообще (иначе вы «в сети»),
 //  прочтение и «печатает» не отправляются, всё обновляется опросом раз в N секунд (по умолчанию 30 = 0.5 мин).
-import { CONFIG } from './config.js?v=13';
-import { api, auth, logout, ensureFreshToken } from './api.js?v=13';
-import { settings } from './settings.js?v=13';
-import { state, upsert, removeMsg, setTyping } from './state.js?v=13';
-import { bus } from './utils.js?v=13';
+import { CONFIG } from './config.js?v=14';
+import { api, auth, logout, ensureFreshToken } from './api.js?v=14';
+import { settings } from './settings.js?v=14';
+import { state, upsert, removeMsg, setTyping } from './state.js?v=14';
+import { bus } from './utils.js?v=14';
 
 let ws = null, pollTimer = null, retryTimer = null, retry = 0, running = false, lastTick = 0;
 

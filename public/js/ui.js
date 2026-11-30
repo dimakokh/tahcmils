@@ -1,6 +1,6 @@
-import { h } from './utils.js?v=13';
-import { mediaUrl } from './api.js?v=13';
-import { icon, iconButton } from './icons.js?v=13';
+import { h } from './utils.js?v=14';
+import { mediaUrl } from './api.js?v=14';
+import { icon, iconButton } from './icons.js?v=14';
 
 const ICONS = { '✚': 'plus', '＋': 'plus', '🔍': 'search', '⋮': 'more', '🗄': 'archive', '✕': 'close', '🔔': 'bell', '🔕': 'bellOff', '⏳': 'clock', '🎁': 'gift', '📊': 'poll', '↩': 'reply', '📌': 'pin', '✎': 'edit', '🗑': 'trash' };
 export const ibtn = (text, title, onclick) => ICONS[text]
@@ -54,12 +54,13 @@ export function contextMenu(e, items) {
   const cr = box === document.documentElement
     ? { left: 0, top: 0, right: innerWidth, bottom: innerHeight }
     : (unzoom(box.getBoundingClientRect?.()) || { left: 0, top: 0, right: innerWidth, bottom: innerHeight });
-  const pad = 8, mw = menu.offsetWidth, mh = menu.offsetHeight;
+  const pad = 8, gap = 2, mw = menu.offsetWidth, mh = menu.offsetHeight;
   let x = fromButton ? anchor.left : (e.clientX ?? anchor?.left ?? pad);
-  let y = fromButton ? anchor.bottom + 6 : (e.clientY ?? anchor?.bottom ?? pad);
+  let y = fromButton ? anchor.bottom + gap : (e.clientY ?? anchor?.bottom ?? pad);
   // Разворачиваем меню вверх, если внизу не хватает места
-  if (y + mh > cr.bottom - pad) y = anchor ? anchor.top - mh - 6 : cr.bottom - mh - pad;
-  if (x + mw > cr.right - pad && anchor) x = anchor.right - mw;
+  if (y + mh > cr.bottom - pad) y = anchor ? anchor.top - mh - gap : cr.bottom - mh - pad;
+  // Сдвигаем ровно настолько, насколько меню выходит за край, а не к правому краю кнопки
+  if (x + mw > cr.right - pad) x -= x + mw - (cr.right - pad);
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, Math.max(lo, hi)));
   x = clamp(x, cr.left + pad, cr.right - mw - pad);
   y = clamp(y, cr.top + pad, cr.bottom - mh - pad);
