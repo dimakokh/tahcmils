@@ -1,4 +1,4 @@
-import { route, go, resolve } from './router.js';
+import { route, go, resolve, url } from './router.js';
 import { auth, api } from './api.js';
 import { bus, h } from './utils.js';
 import { state } from './state.js';
@@ -28,11 +28,11 @@ function markActive() {
 
 function ensureShell() {
   if (shell) return;
-  coinEl = h('a', { href: '/web/me', 'data-link': true, class: 'coin', title: 'Баланс' }, h('span', {}, '🪙'), h('small', {}, state.coins));
+  coinEl = h('a', { href: url('/web/me'), 'data-link': true, class: 'coin', title: 'Баланс' }, h('span', {}, '🪙'), h('small', {}, state.coins));
   ghostBtn = h('button', { class: 'ibtn ghost', title: 'Режим призрака', onclick: () => saveSettings({ ghost: !settings.ghost }) }, '👻');
   view = h('main', { class: 'view' });
   shell = h('div', { class: 'shell' },
-    h('nav', { class: 'rail' }, ...NAV.map(([href, ic, t]) => h('a', { href, 'data-link': true, 'data-nav': true, class: 'ibtn', title: t }, ic)), h('span', { class: 'grow' }), ghostBtn, coinEl),
+    h('nav', { class: 'rail' }, ...NAV.map(([href, ic, t]) => h('a', { href: url(href), 'data-link': true, 'data-nav': true, class: 'ibtn', title: t }, ic)), h('span', { class: 'grow' }), ghostBtn, coinEl),
     view);
   root.replaceChildren(shell);
   loadCoins(); clearInterval(coinTimer); coinTimer = setInterval(loadCoins, 60000);

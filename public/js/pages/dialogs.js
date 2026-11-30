@@ -3,7 +3,7 @@ import { h, fmtTime, fmtDay, uid, bus, toast, copyText } from '../utils.js';
 import { state, getMsgs, upsert, removeMsg, chatTitle } from '../state.js';
 import { loadChats, syncChat, markRead, sendTyping, isGhost, nextPollIn } from '../live.js';
 import { settings, saveSettings } from '../settings.js';
-import { go } from '../router.js';
+import { go, url } from '../router.js';
 import { avatar, contextMenu, confirmBox, modal, ibtn } from '../ui.js';
 import { renderMessage } from '../components/message.js';
 import { giftModal, pollModal, scheduleModal, scheduledModal, searchModal, pinsModal, groupInfo, newGroupModal, joinByLink } from '../components/modals.js';
@@ -49,7 +49,7 @@ export function mount(root, ctx) {
     arr.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
     items.replaceChildren(...arr.map(c => {
       const lm = c.lastMessage;
-      return h('a', { href: '/web/dialogs/' + c.id, class: 'item' + (c.id === state.current ? ' active' : ''), onclick: e => openFromList(e, c.id) },
+      return h('a', { href: url('/web/dialogs/' + c.id), class: 'item' + (c.id === state.current ? ' active' : ''), onclick: e => openFromList(e, c.id) },
         avatar(c.type === 'dm' ? c.peer?.avatarUrl : c.avatarUrl, chatTitle(c)),
         h('div', { class: 'ib' },
           h('div', { class: 'it' }, h('span', { class: 'ititle' }, (c.pinned ? '📌 ' : '') + (c.notifMuted ? '🔕 ' : '') + chatTitle(c)), h('span', { class: 'itime' }, lm ? fmtTime(lm.createdAt) : '')),
@@ -64,7 +64,7 @@ export function mount(root, ctx) {
     e.preventDefault(); e.stopPropagation();
     const href = '/web/dialogs/' + id;
     try { go(href); } catch (er) { console.error(er); }
-    if (state.current !== id) location.assign(href);
+    if (state.current !== id) location.assign(url(href));
   }
 
   function renderGhostUi() {
@@ -92,7 +92,7 @@ export function mount(root, ctx) {
     noWrite.classList.toggle('hidden', canWrite);
     noWrite.textContent = c.isSecret ? '🔒 Секретные чаты в этом клиенте не поддерживаются' : 'Писать сюда сейчас нельзя';
     head.replaceChildren(
-      h('a', { href: '/web/dialogs', class: 'ibtn back', onclick: e => { e.preventDefault(); go('/web/dialogs'); } }, '←'),
+      h('a', { href: url('/web/dialogs'), class: 'ibtn back', onclick: e => { e.preventDefault(); go('/web/dialogs'); } }, '←'),
       h('div', { class: 'hinfo', onclick: openInfo }, avatar(c.type === 'dm' ? c.peer?.avatarUrl : c.avatarUrl, chatTitle(c), 40),
         h('div', {}, h('div', { class: 'ht' }, chatTitle(c)), h('div', { class: 'hs' }, statusText(c)))),
       ibtn('🔍', 'Поиск', () => searchModal(c.id, jump)), ibtn('⋮', 'Меню', headMenu));

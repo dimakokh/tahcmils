@@ -5,11 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TahcMils</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%2280%22 font-size=%2280%22>👻</text></svg>">
-<link rel="stylesheet" href="/css/style.css">
+<script>
+  // GitHub Pages раздаёт проект с /tahcmils/, локально — из корня.
+  (function () {
+    var base = location.pathname.indexOf('/tahcmils') === 0 ? '/tahcmils/' : '/';
+    document.write('<base href="' + base + '">');
+    var r = sessionStorage.getItem('tm_redirect');
+    if (r) { sessionStorage.removeItem('tm_redirect'); history.replaceState(null, '', r); }
+  })();
+</script>
+<link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <div id="app"></div>
 <div id="toast"></div>
-<script type="module" src="/js/app.js"></script>
+<script type="module" src="js/app.js"></script>
 </body>
 </html>

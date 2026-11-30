@@ -1,4 +1,11 @@
 // Роутер на History API: URL меняется, страница не перезагружается
+// BASE учитывает, что site может быть опубликован на /tahcmils/ (GitHub Pages)
+const BASE = location.pathname.startsWith('/tahcmils/') || location.pathname === '/tahcmils' ? '/tahcmils' : '';
+
+export function url(path) {
+  return path && path.startsWith('/') ? BASE + path : path;
+}
+
 const routes = [];
 
 export function route(pattern, handler) {
@@ -8,13 +15,17 @@ export function route(pattern, handler) {
 }
 
 export function go(path, replace = false) {
-  if (path === location.pathname + location.search) return resolve();
-  history[replace ? 'replaceState' : 'pushState'](null, '', path);
+  const full = url(path);
+  if (full === location.pathname + location.search) return resolve();
+  history[replace ? 'replaceState' : 'pushState'](null, '', full);
   resolve();
 }
 
 export function resolve() {
-  const p = location.pathname.replace(/\/+$/, '') || '/';
+  let p = location.pathname;
+  if (BASE && p.startsWith(BASE + '/')) p = p.slice(BASE.length);
+  else if (BASE && p === BASE) p = '/';
+  p = p.replace(/\/+$/, '') || '/';
   for (const r of routes) {
     const m = r.re.exec(p);
     if (m) {
