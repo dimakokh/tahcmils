@@ -1,13 +1,13 @@
-import { api, auth } from '../api.js?v=5';
-import { h, fmtTime, fmtDay, uid, bus, toast, copyText } from '../utils.js?v=5';
-import { state, getMsgs, upsert, removeMsg, chatTitle } from '../state.js?v=5';
-import { loadChats, syncChat, markRead, sendTyping, isGhost, nextPollIn } from '../live.js?v=5';
-import { settings, saveSettings } from '../settings.js?v=5';
-import { go, url } from '../router2.js?v=5';
-import { icon, iconButton } from '../icons.js?v=5';
-import { avatar, contextMenu, confirmBox, modal, ibtn } from '../ui.js?v=5';
-import { renderMessage } from '../components/message.js?v=5';
-import { giftModal, pollModal, scheduleModal, scheduledModal, searchModal, pinsModal, groupInfo, newGroupModal, joinByLink } from '../components/modals.js?v=5';
+import { api, auth } from '../api.js?v=6';
+import { h, fmtTime, fmtDay, uid, bus, toast, copyText } from '../utils.js?v=6';
+import { state, getMsgs, upsert, removeMsg, chatTitle } from '../state.js?v=6';
+import { loadChats, syncChat, markRead, sendTyping, isGhost, nextPollIn } from '../live.js?v=6';
+import { settings, saveSettings } from '../settings.js?v=6';
+import { go, url } from '../router2.js?v=6';
+import { icon, iconButton } from '../icons.js?v=6';
+import { avatar, contextMenu, confirmBox, modal, ibtn } from '../ui.js?v=6';
+import { renderMessage } from '../components/message.js?v=6';
+import { giftModal, pollModal, scheduleModal, scheduledModal, searchModal, pinsModal, groupInfo, newGroupModal, joinByLink } from '../components/modals.js?v=6';
 
 const TTLS = [[0, 'выкл'], [60, '1 мин'], [3600, '1 ч'], [86400, '1 день'], [604800, '1 нед']];
 
@@ -54,7 +54,10 @@ export function mount(root, ctx) {
       return h('a', { href: url('/web/dialogs/' + c.id), class: 'item' + (c.id === state.current ? ' active' : ''), onclick: e => openFromList(e, c.id) },
         avatar(c.type === 'dm' ? c.peer?.avatarUrl : c.avatarUrl, chatTitle(c)),
         h('div', { class: 'ib' },
-          h('div', { class: 'it' }, h('span', { class: 'ititle' }, (c.pinned ? '📌 ' : '') + (c.notifMuted ? '🔕 ' : '') + chatTitle(c)), h('span', { class: 'itime' }, lm ? fmtTime(lm.createdAt) : '')),
+          h('div', { class: 'it' }, h('span', { class: 'ititle', style: 'display:flex;align-items:center;gap:4px' },
+            c.pinned ? icon('pin', 13) : null, c.notifMuted ? icon('bellOff', 13) : null,
+            h('span', { style: 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, chatTitle(c))),
+            h('span', { class: 'itime' }, lm ? fmtTime(lm.createdAt) : '')),
           h('div', { class: 'ib2' }, h('span', { class: 'ilast' }, lm ? ((c.type !== 'dm' && lm.senderName && !lm.isSystem ? lm.senderName + ': ' : '') + (lm.body || '')) : 'Нет сообщений'),
             c.unread ? h('span', { class: 'badge' + (c.notifMuted ? ' muted' : '') }, c.unread) : null)));
     }));
@@ -71,7 +74,7 @@ export function mount(root, ctx) {
 
   function renderGhostUi() {
     ghostInfo.classList.toggle('hidden', !settings.ghost);
-    ghostInfo.textContent = settings.ghost ? `👻 Призрак: не в сети, без прочтения · обновление через ${nextPollIn()} с` : '';
+    ghostInfo.replaceChildren(icon('ghost', 13), document.createTextNode(settings.ghost ? ` Призрак: не в сети, без прочтения · обновление через ${nextPollIn()} с` : ''));
   }
 
   // ---------- шапка ----------
@@ -92,7 +95,7 @@ export function mount(root, ctx) {
     const canWrite = c.canWrite && !c.isSecret;
     composer.classList.toggle('hidden', !canWrite);
     noWrite.classList.toggle('hidden', canWrite);
-    noWrite.textContent = c.isSecret ? '🔒 Секретные чаты в этом клиенте не поддерживаются' : 'Писать сюда сейчас нельзя';
+    noWrite.replaceChildren(icon('lock', 18), document.createTextNode(c.isSecret ? ' Секретные чаты в этом клиенте не поддерживаются' : ' Писать сюда сейчас нельзя'));
     head.replaceChildren(
       h('a', { href: url('/web/dialogs'), class: 'ibtn back', title: 'Назад', onclick: e => { e.preventDefault(); go('/web/dialogs'); } }, icon('back', 20)),
       h('div', { class: 'hinfo', onclick: openInfo }, avatar(c.type === 'dm' ? c.peer?.avatarUrl : c.avatarUrl, chatTitle(c), 40),
@@ -100,7 +103,7 @@ export function mount(root, ctx) {
       ibtn('🔍', 'Поиск', () => searchModal(c.id, jump)), ibtn('⋮', 'Меню', headMenu));
     const pin = c.pinnedMessages?.[0];
     pinBar.classList.toggle('hidden', !pin);
-    pinBar.textContent = pin ? '📌 ' + (pin.body || 'Вложение') : '';
+    pinBar.replaceChildren(...(pin ? [icon('pin', 14), h('span', {}, pin.body || 'Вложение')] : []));
     pinBar.onclick = () => pinsModal(c, jump);
   }
 
@@ -118,10 +121,10 @@ export function mount(root, ctx) {
   function headMenu(e) {
     const c = chat();
     contextMenu(e, [
-      { label: '🔍 Поиск по сообщениям', onclick: () => searchModal(c.id, jump) },
-      { label: '📌 Закрепы', onclick: () => pinsModal(c, jump) },
-      { label: '⏱ Запланированные', onclick: () => scheduledModal(c.id) },
-      { label: c.notifMuted ? '🔔 Включить звук' : '🔕 Без звука', onclick: () => setState({ notifMuted: !c.notifMuted }) },
+      { icon: 'search', label: 'Поиск по сообщениям', onclick: () => searchModal(c.id, jump) },
+      { icon: 'pin', label: 'Закрепы', onclick: () => pinsModal(c, jump) },
+      { icon: 'clock', label: 'Запланированные', onclick: () => scheduledModal(c.id) },
+      { icon: c.notifMuted ? 'bell' : 'bellOff', label: c.notifMuted ? 'Включить звук' : 'Без звука', onclick: () => setState({ notifMuted: !c.notifMuted }) },
       { label: c.pinned ? 'Открепить в списке' : 'Закрепить в списке', onclick: () => setState({ pinned: !c.pinned }) },
       { label: c.archived ? 'Вернуть из архива' : 'В архив', onclick: () => setState({ archived: !c.archived }) },
       { label: 'Очистить у себя', danger: true, onclick: async () => {
@@ -227,12 +230,15 @@ export function mount(root, ctx) {
   // ---------- отправка ----------
   function renderNote() {
     const parts = [];
-    if (editing) parts.push('✏️ Правка: ' + (editing.body || '').slice(0, 50));
-    else if (replyTo) parts.push('↩ ' + (replyTo.senderName || '') + ': ' + (replyTo.body || '📎').slice(0, 50));
-    if (opts.silent) parts.push('🔕 без звука');
-    if (opts.ttl) parts.push('⏳ ' + TTLS.find(t => t[0] === opts.ttl)[1]);
+    if (editing) parts.push(h('span', { class: 'inline' }, icon('edit', 14), 'Правка: ' + (editing.body || '').slice(0, 50)));
+    else if (replyTo) parts.push(h('span', { class: 'inline' }, icon('reply', 14), (replyTo.senderName || '') + ': ' + (replyTo.body || 'Вложение').slice(0, 50)));
+    if (opts.silent) parts.push(h('span', { class: 'inline' }, icon('bellOff', 14), 'без звука'));
+    if (opts.ttl) parts.push(h('span', { class: 'inline' }, icon('clock', 14), TTLS.find(t => t[0] === opts.ttl)[1]));
     noteBar.classList.toggle('hidden', !parts.length);
-    noteBar.replaceChildren(h('span', {}, parts.join(' · ')), iconButton('close', 'Сбросить', () => { if (editing) input.value = ''; editing = null; replyTo = null; opts.silent = false; opts.ttl = 0; renderNote(); }));
+    const kids = [];
+    parts.forEach((p, i) => { if (i) kids.push(h('span', { class: 'muted' }, ' · ')); kids.push(p); });
+    kids.push(iconButton('close', 'Сбросить', () => { if (editing) input.value = ''; editing = null; replyTo = null; opts.silent = false; opts.ttl = 0; renderNote(); }));
+    noteBar.replaceChildren(...kids);
   }
 
   function plusMenu(e) {

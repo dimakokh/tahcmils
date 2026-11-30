@@ -1,10 +1,11 @@
-import { h, uid, toast, bus, copyText, fmtTime } from '../utils.js?v=5';
-import { api, auth } from '../api.js?v=5';
-import { modal, avatar, askText } from '../ui.js?v=5';
-import { GIFTS } from '../gifts.js?v=5';
-import { state, chatTitle } from '../state.js?v=5';
-import { go } from '../router2.js?v=5';
-import { loadChats } from '../live.js?v=5';
+import { h, uid, toast, bus, copyText, fmtTime } from '../utils.js?v=6';
+import { api, auth } from '../api.js?v=6';
+import { modal, avatar, askText } from '../ui.js?v=6';
+import { GIFTS } from '../gifts.js?v=6';
+import { state, chatTitle } from '../state.js?v=6';
+import { go } from '../router2.js?v=6';
+import { loadChats } from '../live.js?v=6';
+import { icon } from '../icons.js?v=6';
 
 const field = (label, el) => h('div', { class: 'field' }, h('label', {}, label), el);
 
@@ -144,14 +145,14 @@ export async function groupInfo(chat) {
       admin ? h('button', { class: 'btn sm', onclick: async () => {
         const t = await askText('Название', chat.title); if (!t || !t.trim()) return;
         try { await api('PATCH', `/chats/${chat.id}`, { title: t.trim() }); loadChats(); md.close(); } catch (e) { toast(e.message); }
-      } }, '✎ Название') : null,
+      } }, icon('edit', 16), 'Название') : null,
       admin ? h('button', { class: 'btn sm', onclick: async () => {
         const t = await askText('Описание', chat.description || '', true); if (t == null) return;
         try { await api('PATCH', `/chats/${chat.id}`, { description: t.trim() || null }); loadChats(); md.close(); } catch (e) { toast(e.message); }
-      } }, '✎ Описание') : null,
+      } }, icon('edit', 16), 'Описание') : null,
       admin ? h('button', { class: 'btn sm', onclick: async () => {
         try { const r = await api('POST', `/chats/${chat.id}/invite`); copyText(`https://slimchat.me/join/${r.inviteCode}`); } catch (e) { toast(e.message); }
-      } }, '🔗 Ссылка-приглашение') : null),
+      } }, icon('link', 16), 'Ссылка-приглашение') : null),
     h('h3', {}, 'Участники'), members);
   const md = modal(chatTitle(chat), body);
   try {

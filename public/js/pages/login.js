@@ -1,6 +1,7 @@
-import { api, auth } from '../api.js?v=5';
-import { CONFIG } from '../config.js?v=5';
-import { h, bus } from '../utils.js?v=5';
+import { api, auth } from '../api.js?v=6';
+import { CONFIG } from '../config.js?v=6';
+import { h, bus } from '../utils.js?v=6';
+import { icon } from '../icons.js?v=6';
 
 export function mount(root) {
   let username = '', loginToken = null;
@@ -22,7 +23,7 @@ export function mount(root) {
   }
   const apiBox = () => { const i = h('input', { value: CONFIG.API, placeholder: '/api или https://….workers.dev', onchange: e => { CONFIG.API = e.target.value || ''; } });
     return h('details', { class: 'muted small' }, h('summary', {}, 'Настройки сервера (API)'), i, h('div', {}, 'Сейчас: ' + CONFIG.API)); };
-  function render(...kids) { box.replaceChildren(h('div', { class: 'logo' }, '👻 TahcMils'), ...kids, err, apiBox()); box.querySelector('input')?.focus(); }
+  function render(...kids) { box.replaceChildren(h('div', { class: 'logo inline' }, icon('ghost', 28), 'TahcMils'), ...kids, err, apiBox()); box.querySelector('input')?.focus(); }
 
   const stepName = () => render(h('p', { class: 'muted' }, 'Неофициальный клиент SlimChat'),
     ...field('Ник или почта', 'text', async v => {

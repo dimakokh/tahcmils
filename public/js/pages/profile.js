@@ -1,11 +1,13 @@
-import { api, auth, mediaUrl } from '../api.js?v=5';
-import { h, fmtTime, toast, copyText, put } from '../utils.js?v=5';
-import { avatar } from '../ui.js?v=5';
-import { giftById } from '../gifts.js?v=5';
-import { giftModal } from '../components/modals.js?v=5';
-import { go } from '../router2.js?v=5';
-import { icon } from '../icons.js?v=5';
-import { loadChats } from '../live.js?v=5';
+import { api, auth, mediaUrl } from '../api.js?v=6';
+import { h, fmtTime, toast, copyText, put } from '../utils.js?v=6';
+import { avatar } from '../ui.js?v=6';
+import { giftById } from '../gifts.js?v=6';
+import { giftModal } from '../components/modals.js?v=6';
+import { go } from '../router2.js?v=6';
+import { icon } from '../icons.js?v=6';
+import { loadChats } from '../live.js?v=6';
+
+const senderCache = new Map();
 
 export function mount(root, ctx) {
   const inner = h('div', { class: 'page-in' });
@@ -23,7 +25,11 @@ export function mount(root, ctx) {
         api('GET', `/users/${id}/gifts`).catch(() => ({ gifts: [] })),
         api('GET', `/users/${id}/common-groups`).catch(() => ({ chats: [] })),
         api('GET', '/contacts').catch(() => ({ contacts: [] }))]);
-      if (!dead) render(u, av.items || [], gf.gifts || [], common.chats || [], (ct.contacts || []).includes(id));
+      if (!dead) {
+        const senders = [...new Set((gf.gifts || []).map(g => g.senderId).filter(Boolean))].slice(0, 40);
+        await Promise.allSettled(senders.map(sid => api('GET', '/users/' + sid).then(x => senderCache.set(sid, x))));
+        if (!dead) render(u, av.items || [], gf.gifts || [], common.chats || [], (ct.contacts || []).includes(id));
+      }
     } catch (e) { put(inner, h('div', { class: 'err' }, e.message)); }
   }
 
@@ -66,9 +72,11 @@ export function mount(root, ctx) {
       gifts.length ? h('div', {}, h('h3', {}, `Подарки · ${gifts.length}`),
         h('div', { class: 'gift-list' }, gifts.map(g => {
           const gi = giftById(g.giftId);
+          const su = g.senderId ? senderCache.get(g.senderId) : null;
           const sender = g.senderId
-            ? h('span', { class: 'gift-sender', title: 'Открыть профиль отправителя', onclick: e => { e.stopPropagation(); go('/web/profile/' + g.senderId); } },
-                avatar(null, '?', 24), h('span', {}, 'Открыть профиль отправителя'))
+            ? h('span', { class: 'gift-sender', title: 'Открыть профиль: ' + (su?.displayName || g.senderId), onclick: e => { e.stopPropagation(); go('/web/profile/' + g.senderId); } },
+                avatar(su?.avatarUrl, su?.displayName || '?', 24),
+                h('span', {}, g.senderId === auth.data.user.id ? 'Вы' : (su?.displayName || 'Профиль отправителя')))
             : h('span', { class: 'muted small' }, 'Анонимно');
           return h('div', { class: 'gift-item' },
             h('div', { class: 'ge' }, gi?.e || '🎁'),

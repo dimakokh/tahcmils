@@ -1,9 +1,10 @@
-import { api } from '../api.js?v=5';
-import { h, toast, put } from '../utils.js?v=5';
-import { avatar } from '../ui.js?v=5';
-import { go } from '../router2.js?v=5';
-import { loadChats } from '../live.js?v=5';
-import { newGroupModal, joinByLink } from '../components/modals.js?v=5';
+import { api } from '../api.js?v=6';
+import { h, toast, put } from '../utils.js?v=6';
+import { avatar } from '../ui.js?v=6';
+import { go } from '../router2.js?v=6';
+import { loadChats } from '../live.js?v=6';
+import { newGroupModal, joinByLink } from '../components/modals.js?v=6';
+import { icon } from '../icons.js?v=6';
 
 export function mount(root) {
   const res = h('div', {});
@@ -11,8 +12,8 @@ export function mount(root) {
   root.append(h('div', { class: 'page' }, h('div', { class: 'page-in' },
     h('h2', {}, 'Поиск'), q,
     h('div', { class: 'inline', style: 'margin:12px 0' },
-      h('button', { class: 'btn', onclick: () => newGroupModal(id => go('/web/dialogs/' + id)) }, '✚ Создать группу'),
-      h('button', { class: 'btn', onclick: () => joinByLink(id => go('/web/dialogs/' + id)) }, '🔗 Вступить по ссылке')),
+      h('button', { class: 'btn', onclick: () => newGroupModal(id => go('/web/dialogs/' + id)) }, icon('plus', 18), 'Создать группу'),
+      h('button', { class: 'btn', onclick: () => joinByLink(id => go('/web/dialogs/' + id)) }, icon('link', 18), 'Вступить по ссылке')),
     res)));
 
   const joinPublic = async g => {

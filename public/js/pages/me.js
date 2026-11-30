@@ -1,9 +1,10 @@
-import { api, auth, mediaUrl } from '../api.js?v=5';
-import { h, toast, copyText, put } from '../utils.js?v=5';
-import { avatar, askText } from '../ui.js?v=5';
-import { state } from '../state.js?v=5';
-import { bus } from '../utils.js?v=5';
-import { go } from '../router2.js?v=5';
+import { api, auth, mediaUrl } from '../api.js?v=6';
+import { h, toast, copyText, put } from '../utils.js?v=6';
+import { avatar, askText } from '../ui.js?v=6';
+import { state } from '../state.js?v=6';
+import { bus } from '../utils.js?v=6';
+import { go } from '../router2.js?v=6';
+import { icon } from '../icons.js?v=6';
 
 export function mount(root) {
   const inner = h('div', { class: 'page-in' });
@@ -55,7 +56,7 @@ export function mount(root) {
         mediaUrl(a.url).then(x => { img.src = x; }).catch(() => {});
         box.append(img, h('button', { class: 'btn sm', style: 'position:absolute;right:2px;top:2px;padding:0 6px', title: 'Удалить из истории', onclick: async () => {
           try { saveUser(await api('POST', '/profile/avatars/remove', { url: a.url })); load(); } catch (e) { toast(e.message); }
-        } }, '✕'));
+        } }, icon('close', 14)));
         return box;
       })) : null,
       h('h3', {}, 'Данные'),

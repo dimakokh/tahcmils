@@ -1,9 +1,9 @@
-import { h, fmtTime } from '../utils.js?v=5';
-import { mediaUrl } from '../api.js?v=5';
-import { giftById } from '../gifts.js?v=5';
-import { go } from '../router2.js?v=5';
-import { avatar } from './ui.js?v=5';
-import { icon } from '../icons.js?v=5';
+import { h, fmtTime } from '../utils.js?v=6';
+import { mediaUrl } from '../api.js?v=6';
+import { giftById } from '../gifts.js?v=6';
+import { go } from '../router2.js?v=6';
+import { avatar } from '../ui.js?v=6';
+import { icon } from '../icons.js?v=6';
 
 const URL_RE = /(https?:\/\/[^\s<]+)/g;
 export const linkify = text => text.split(URL_RE).map((p, i) => i % 2 ? h('a', { href: p, target: '_blank', rel: 'noopener noreferrer' }, p) : p);
@@ -59,7 +59,7 @@ function giftCard(m, X) {
 function pollEl(m, X) {
   const p = m.poll, total = p.totalVoters || 0, my = p.myVotes || [];
   return h('div', { class: 'poll' },
-    h('b', {}, '📊 ' + p.question),
+    h('b', { class: 'inline' }, icon('poll', 18), p.question),
     h('div', { class: 'muted small' }, [p.anonymous ? 'анонимный' : 'открытый', p.multiple ? 'несколько ответов' : null, p.quiz ? 'викторина' : null, p.closed ? 'закрыт' : null].filter(Boolean).join(' · ')),
     ...p.options.map(o => {
       const pct = total ? Math.round(o.votes * 100 / total) : 0, on = my.includes(o.id);
@@ -84,7 +84,8 @@ export function renderMessage(m, X) {
       m.giftId ? giftCard(m, X) : (m.body ? h('div', { class: 'text' }, linkify(m.body)) : null),
       m.poll ? pollEl(m, X) : null,
       react.length ? h('div', { class: 'reacts' }, react.map(([e, u]) => h('span', { class: 'react' + (u.includes(X.me.id) ? ' me' : ''), onclick: () => X.acts.react(m, e) }, e + ' ' + u.length))) : null,
-      h('div', { class: 'meta' }, fmtTime(m.createdAt) + (m.editedAt ? ' · изм.' : '') + (m.expiresAt ? ' · ⏳' : '') + (m.viewOnce ? ' · 👁' : '') + ticks)),
+      h('div', { class: 'meta inline' }, fmtTime(m.createdAt) + (m.editedAt ? ' · изм.' : '') + ticks,
+        m.expiresAt ? icon('clock', 12) : null, m.viewOnce ? icon('eye', 12) : null)),
     h('button', { class: 'mbtn', title: 'Действия', onclick: e => X.acts.menu(e, m) }, icon('more', 18)));
   row.addEventListener('contextmenu', e => { e.preventDefault(); X.acts.menu(e, m); });
   return row;
