@@ -37,7 +37,7 @@ export function fmtTime(iso) {
 const L = {};
 export const bus = {
   on(ev, fn) { (L[ev] ||= new Set()).add(fn); return () => L[ev].delete(fn); },
-  emit(ev, data) { (L[ev] || []).forEach(fn => { try { fn(data); } catch (e) { console.error(e); } }); }
+  emit(ev, ...data) { (L[ev] || []).forEach(fn => { try { fn(...data); } catch (e) { console.error(e); } }); }
 };
 
 export function toast(msg) {

@@ -1,9 +1,9 @@
-import { api, auth, logout } from '../api.js?v=24';
-import { CONFIG } from '../config.js?v=24';
-import { settings, saveSettings } from '../settings.js?v=24';
-import { h, fmtTime, toast } from '../utils.js?v=24';
-import { avatar, modal } from '../ui.js?v=24';
-import { icon } from '../icons.js?v=24';
+import { api, auth, logout } from '../api.js?v=26';
+import { CONFIG } from '../config.js?v=26';
+import { settings, saveSettings } from '../settings.js?v=26';
+import { h, fmtTime, toast } from '../utils.js?v=26';
+import { avatar, modal } from '../ui.js?v=26';
+import { icon } from '../icons.js?v=26';
 
 const WHO = [['everybody', 'Все'], ['contacts', 'Контакты'], ['nobody', 'Никто']];
 const PRIV = [['lastSeen', 'Время визита'], ['photo', 'Фото профиля'], ['bio', 'О себе'], ['messages', 'Кто может писать'], ['groupInvites', 'Приглашения в группы'], ['phone', 'Телефон']];
@@ -35,6 +35,7 @@ export function mount(root) {
   const devices = h('div', {}, 'Загрузка…'), privBox = h('div', {}, 'Загрузка…'), blocked = h('div', { class: 'list' });
 
   const ghost = h('input', { type: 'checkbox', checked: settings.ghost, onchange: e => saveSettings({ ghost: e.target.checked }) });
+  const spy = h('input', { type: 'checkbox', checked: settings.spy, onchange: e => saveSettings({ spy: e.target.checked }) });
   const localRead = h('input', { type: 'checkbox', checked: settings.localRead, onchange: e => saveSettings({ localRead: e.target.checked }) });
   const poll = h('input', { type: 'number', min: 10, max: 300, value: settings.pollSec, style: 'width:90px', onchange: e => saveSettings({ pollSec: Math.min(300, Math.max(10, +e.target.value || 30)) }) });
   const ACCENTS = ['#5b6cff', '#e5484d', '#2fa56a', '#f5a623', '#8b5cf6', '#06b6d4'];
@@ -96,6 +97,8 @@ export function mount(root) {
   root.append(h('div', { class: 'page' }, h('div', { class: 'page-in' }, head,
     h('div', { class: 'set-grid' },
       ghostCard,
+      section('trash', 'Шпион', 'Локально сохраняет последние доступные сообщения и копии фото/видео, чтобы оставить снимок при удалении. До 20 МБ на файл, 150 МБ медиа и 1000 временных записей; удалённый архив хранится отдельно и доступен только в этом браузере.',
+        row('Включить шпиона', null, spy)),
       designCard,
       section('shield', 'Приватность аккаунта', 'Кто видит ваши данные.', privBox),
       section('users', 'Заблокированные', null, blocked),

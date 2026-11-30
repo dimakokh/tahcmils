@@ -1,6 +1,6 @@
-import { h } from './utils.js?v=24';
-import { mediaUrl } from './api.js?v=24';
-import { icon, iconButton } from './icons.js?v=24';
+import { h } from './utils.js?v=26';
+import { mediaUrl } from './api.js?v=26';
+import { icon, iconButton } from './icons.js?v=26';
 
 const ICONS = { '✚': 'plus', '＋': 'plus', '🔍': 'search', '⋮': 'more', '🗄': 'archive', '✕': 'close', '🔔': 'bell', '🔕': 'bellOff', '⏳': 'clock', '🎁': 'gift', '📊': 'poll', '↩': 'reply', '📌': 'pin', '✎': 'edit', '🗑': 'trash' };
 export const ibtn = (text, title, onclick) => ICONS[text]

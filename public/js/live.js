@@ -2,13 +2,16 @@
 //  Обычный режим: WebSocket — мгновенные события, «в сети», «печатает», прочтение.
 //  Режим призрака: WebSocket НЕ открывается вообще (иначе вы «в сети»),
 //  прочтение и «печатает» не отправляются, всё обновляется опросом раз в N секунд (по умолчанию 30 = 0.5 мин).
-import { CONFIG } from './config.js?v=24';
-import { api, auth, logout, ensureFreshToken } from './api.js?v=24';
-import { settings } from './settings.js?v=24';
-import { state, upsert, removeMsg, setTyping } from './state.js?v=24';
-import { bus } from './utils.js?v=24';
+import { CONFIG } from './config.js?v=26';
+import { api, auth, logout, ensureFreshToken } from './api.js?v=26';
+import { settings } from './settings.js?v=26';
+import { state, upsert, removeMsg, setTyping } from './state.js?v=26';
+import { bus } from './utils.js?v=26';
+import { archiveDeleted, archiveDeletedById, archiveClearedChat, archiveMissingFromSync, rememberMessage } from './spy.js?v=26';
 
 let ws = null, pollTimer = null, retryTimer = null, retry = 0, running = false, lastTick = 0;
+const spySyncedAt = new Map();
+const spyPending = new Map();
 
 export const isGhost = () => settings.ghost;
 export const mode = () => (settings.ghost ? 'ghost' : 'live');
@@ -17,11 +20,33 @@ export async function loadChats() {
   const r = await api('GET', '/chats');
   state.chats = r.chats;
   bus.emit('chats');
+  if (settings.spy) syncSpyTails();
+}
+
+function syncSpyTails() {
+  const now = Date.now();
+  const due = state.chats.filter(c => now - (spySyncedAt.get(c.id) || 0) > 60_000);
+  due.forEach(c => spySyncedAt.set(c.id, now));
+  Promise.allSettled(due.map(c => syncChat(c.id))).then(results => {
+    results.forEach((result, i) => {
+      if (result.status === 'rejected') {
+        spySyncedAt.delete(due[i].id);
+        console.warn('spy tail sync', due[i].id, result.reason);
+      }
+    });
+  }).catch(e => console.warn('spy tails', e));
 }
 
 // Последние сообщения чата (подхватывает и новые, и правки, и надгробия)
 export async function syncChat(chatId) {
   const r = await api('GET', `/chats/${chatId}/messages?limit=50`);
+  if (settings.spy) {
+    for (const m of r.messages) {
+      if (m.deletedAt) await archiveDeleted(chatId, m, { deletedAt: m.deletedAt, source: 'sync' }).catch(e => console.warn('spy archive', e));
+      else await rememberMessage(chatId, m, 'sync', { saveMedia: true }).catch(e => console.warn('spy cache', e));
+    }
+    await archiveMissingFromSync(chatId, r.messages).catch(e => console.warn('spy sync diff', e));
+  }
   r.messages.forEach(m => upsert(chatId, m));
   bus.emit('messages', chatId);
 }
@@ -58,10 +83,10 @@ async function connect() {
   if (!running || isGhost()) return;
   const url = `${CONFIG.WS}?token=${encodeURIComponent(auth.data.accessToken)}`;
   ws = new WebSocket(url);
-  let opened = false;
   ws.onopen = async () => {
-    opened = true; retry = 0;
-    ws.send(JSON.stringify({ type: 'presence', active: !document.hidden }));
+    retry = 0;
+    // Обычный режим означает постоянный online-presence, даже если вкладка в фоне.
+    sendPresence(true);
     // после (пере)подключения события могли потеряться — синхронизируемся
     try { await loadChats(); if (state.current) await syncChat(state.current); } catch {}
   };
@@ -70,9 +95,21 @@ async function connect() {
     ws = null;
     if (ev.code === 4001) return logout(false);
     if (!running || isGhost()) return;
-    if (!opened) await ensureFreshToken();         // вероятно токен истёк
+    // Получаем свежий access token перед reconnect: сервер мог закрыть сокет
+    // после истечения срока его действия.
+    if (!await ensureFreshToken()) {
+      retryTimer = setTimeout(connect, Math.min(30000, 1000 * 2 ** retry++));
+      return;
+    }
     retryTimer = setTimeout(connect, Math.min(30000, 1000 * 2 ** retry++));
   };
+  ws.onerror = () => { /* onclose выполняет reconnect; suppress unhandled socket noise */ };
+}
+
+function sendPresence(active = true) {
+  if (!ws || ws.readyState !== WebSocket.OPEN || isGhost()) return;
+  try { ws.send(JSON.stringify({ type: 'presence', active: !!active })); }
+  catch (e) { console.warn('presence update failed', e); }
 }
 
 let chatsDebounce = null;
@@ -81,11 +118,28 @@ const reloadChatsSoon = () => { clearTimeout(chatsDebounce); chatsDebounce = set
 function onEvent({ type, payload: p }) {
   switch (type) {
     case 'message':
+      if (settings.spy) {
+        const key = `${p.chatId}:${p.id}`;
+        const pending = rememberMessage(p.chatId, p, 'event', { saveMedia: true }).catch(e => console.warn('spy cache', e));
+        spyPending.set(key, pending);
+        pending.finally(() => { if (spyPending.get(key) === pending) spyPending.delete(key); });
+      }
       upsert(p.chatId, p); setTyping(p.chatId, p.senderId, false);
       bus.emit('messages', p.chatId); reloadChatsSoon(); break;
     case 'message-edited':
+      if (settings.spy) rememberMessage(p.chatId, p, 'edit-event', { saveMedia: true }).catch(e => console.warn('spy cache', e));
       upsert(p.chatId, p, { partial: true }); bus.emit('messages', p.chatId); break;
     case 'message-deleted':
+      if (settings.spy) {
+        const key = `${p.chatId}:${p.messageId}`;
+        (async () => {
+          await spyPending.get(key)?.catch(() => {});
+          const cached = (state.msgs.get(p.chatId) || []).find(m => m.id === p.messageId);
+          const snapshot = p.message || p.deletedMessage || cached || (p.body || p.attachments ? { ...p, id: p.messageId } : null);
+          if (snapshot) await archiveDeleted(p.chatId, snapshot, { deletedAt: p.deletedAt, source: 'event' });
+          else await archiveDeletedById(p.chatId, p.messageId, null, { deletedAt: p.deletedAt, source: 'event' });
+        })().catch(e => console.warn('spy archive', e));
+      }
       removeMsg(p.chatId, p.messageId); bus.emit('messages', p.chatId); reloadChatsSoon(); break;
     case 'reaction': {
       const m = (state.msgs.get(p.chatId) || []).find(x => x.id === p.messageId);
@@ -97,7 +151,9 @@ function onEvent({ type, payload: p }) {
       state.chats.forEach(c => { if (c.peer?.id === p.userId) { c.peer.online = p.online; if (p.lastSeenAt) c.peer.lastSeenAt = p.lastSeenAt; } });
       bus.emit('chats'); break;
     }
-    case 'chat-cleared': state.msgs.delete(p.chatId); bus.emit('messages', p.chatId); reloadChatsSoon(); break;
+    case 'chat-cleared':
+      if (settings.spy) archiveClearedChat(p.chatId).catch(e => console.warn('spy clear archive', e));
+      state.msgs.delete(p.chatId); bus.emit('messages', p.chatId); reloadChatsSoon(); break;
     case 'chat-deleted': state.msgs.delete(p.chatId); reloadChatsSoon(); break;
     case 'poll-changed': {
       const m = (state.msgs.get(p.chatId) || []).find(x => x.id === p.messageId);
@@ -107,7 +163,8 @@ function onEvent({ type, payload: p }) {
 }
 
 document.addEventListener('visibilitychange', () => {
-  if (ws?.readyState === 1 && !isGhost()) ws.send(JSON.stringify({ type: 'presence', active: !document.hidden }));
+  // Скрытие вкладки не должно переводить обычный аккаунт в offline/away.
+  if (!document.hidden) sendPresence(true);
 });
 
 // ---------- управление ----------
@@ -123,6 +180,7 @@ export function start() {
   running = true;
   if (isGhost()) startPoll();
   else { loadChats().catch(() => {}); connect(); }
+  if (settings.spy) syncSpyTails();
 }
 
 let refreshing = null;
@@ -134,4 +192,11 @@ export function refreshNow() {
 
 export const nextPollIn = () => Math.max(0, Math.round((lastTick + Math.max(5, settings.pollSec) * 1000 - Date.now()) / 1000));
 
-bus.on('settings', () => { if (auth.data) start(); });   // переключили призрака/интервал — перезапуск
+bus.on('settings', (next, previous) => {
+  if (!auth.data) return;
+  if (previous?.spy !== next?.spy) {
+    spySyncedAt.clear();
+    if (next.spy) syncSpyTails();
+  }
+  if (previous?.ghost !== next?.ghost || previous?.pollSec !== next?.pollSec) start();
+});

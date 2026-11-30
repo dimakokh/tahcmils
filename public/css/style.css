@@ -1,6 +1,7 @@
 :root{--bg:#fff;--surface:#f4f5f7;--surface2:#eaecf0;--field:#e1e4ea;--line:#e4e7ec;--text:#15181d;--muted:#7b8494;--accent:#5b6cff;--danger:#e5484d;--ok:#2fa56a;color-scheme:light}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1115;--surface:#171a21;--surface2:#20242d;--field:#11141a;--line:#272c36;--text:#e8ebf0;--muted:#8a93a3;color-scheme:dark}}
 :root[data-theme=dark]{--bg:#0f1115;--surface:#171a21;--surface2:#20242d;--field:#11141a;--line:#272c36;--text:#e8ebf0;--muted:#8a93a3;color-scheme:dark}
+:root{--spy-accent:color-mix(in srgb,var(--accent) 50%,#000);--spy-accent-ink:color-mix(in srgb,var(--accent) 25%,#000)}
 *{box-sizing:border-box}html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
 a{color:inherit;text-decoration:none}button{font:inherit}.hidden{display:none!important}.grow{flex:1;min-width:0}.muted{color:var(--muted)}.small{font-size:12px}.pad{padding:16px}.full{width:100%}
@@ -43,6 +44,11 @@ h2{margin:0 0 12px;font-size:22px;letter-spacing:-.3px}h3{margin:24px 0 8px;font
 .badge{background:var(--accent);color:#fff;border-radius:10px;padding:0 7px;font-size:12px;line-height:18px;flex:none}.badge.muted{background:var(--muted)}
 .thread{display:flex;flex-direction:column;min-height:0;min-width:0;height:100%}
 .thead{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line)}
+.spy-trash{color:var(--spy-accent);opacity:1}
+.spy-trash:hover{color:var(--spy-accent);background:color-mix(in srgb,var(--spy-accent) 12%,transparent)}
+.spy-trash.on{color:var(--spy-accent-ink);background:color-mix(in srgb,var(--spy-accent-ink) 12%,transparent)}
+.spy-trash.on:hover{color:var(--spy-accent-ink);background:color-mix(in srgb,var(--spy-accent-ink) 20%,transparent)}
+.spy-trash .ico{color:inherit}
 .hinfo{display:flex;align-items:center;gap:12px;cursor:pointer;flex:1;min-width:0}.ht{font-weight:600}.hs{color:var(--muted);font-size:12px}
 .back{display:none}.empty{margin:auto;color:var(--muted)}
 .pinbar{display:flex;gap:8px;padding:6px 14px;border-bottom:1px solid var(--line);font-size:13px;color:var(--muted);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -74,6 +80,16 @@ h2{margin:0 0 12px;font-size:22px;letter-spacing:-.3px}h3{margin:24px 0 8px;font
 .modal{background:var(--bg);border-radius:20px;width:100%;max-width:440px;max-height:90vh;display:flex;flex-direction:column;overflow:hidden}
 .modal-head{display:flex;justify-content:space-between;align-items:center;padding:8px 8px 0 18px}.modal-body{padding:10px 18px;overflow:auto}
 .modal-foot{display:flex;justify-content:flex-end;gap:8px;padding:10px 18px 16px}
+.spy-archive{display:flex;flex-direction:column;gap:10px;min-height:60px}
+.spy-record{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.spy-record-head{display:flex;align-items:center;gap:8px;min-width:0}
+.spy-record-head b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.spy-record-head time{margin-left:auto;white-space:nowrap}
+.spy-record-delete{width:30px;height:30px;color:var(--spy-accent)}
+.spy-record-meta{font-size:11px}
+.spy-record-body{white-space:pre-wrap;overflow-wrap:anywhere}
+.spy-media{max-width:100%;overflow:hidden;border-radius:10px;color:var(--muted);font-size:12px}
+.spy-media img,.spy-media video{display:block;max-width:min(100%,320px);max-height:260px;border-radius:10px;object-fit:contain;background:#000}
 .menu{position:fixed;z-index:150;background:var(--bg);border:1px solid var(--line);box-shadow:0 8px 30px #0003;border-radius:14px;padding:6px;min-width:190px;display:flex;flex-direction:column}
 .menu-item{background:none;border:0;color:var(--text);text-align:left;padding:8px 12px;border-radius:9px;cursor:pointer}.menu-item:hover{background:var(--surface)}.menu-item.danger{color:var(--danger)}
 .menu-row{display:flex;gap:2px;padding:2px}.menu-row button{background:none;border:0;font-size:22px;cursor:pointer;border-radius:9px;padding:2px 5px}.menu-row button:hover{background:var(--surface)}

@@ -1,7 +1,7 @@
-import { api, auth } from '../api.js?v=24';
-import { CONFIG } from '../config.js?v=24';
-import { h, bus } from '../utils.js?v=24';
-import { icon } from '../icons.js?v=24';
+import { api, auth } from '../api.js?v=26';
+import { CONFIG } from '../config.js?v=26';
+import { h, bus } from '../utils.js?v=26';
+import { icon } from '../icons.js?v=26';
 
 export function mount(root) {
   let username = '', loginToken = null;

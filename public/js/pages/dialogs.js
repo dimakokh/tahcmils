@@ -1,14 +1,15 @@
-import { api, auth } from '../api.js?v=24';
-import { h, fmtTime, fmtDay, uid, bus, toast, copyText } from '../utils.js?v=24';
-import { state, getMsgs, upsert, removeMsg, chatTitle, isSaved } from '../state.js?v=24';
-import { loadChats, syncChat, markRead, sendTyping, isGhost, nextPollIn, refreshNow } from '../live.js?v=24';
-import { settings, saveSettings } from '../settings.js?v=24';
-import { markLocal, localUnread } from '../localread.js?v=24';
-import { go, url } from '../router2.js?v=24';
-import { icon, iconButton } from '../icons.js?v=24';
-import { avatar, contextMenu, confirmBox, modal, ibtn } from '../ui.js?v=24';
-import { renderMessage } from '../components/message.js?v=24';
-import { giftModal, pollModal, scheduleModal, scheduledModal, searchModal, pinsModal, groupInfo, newGroupModal, joinByLink } from '../components/modals.js?v=24';
+import { api, auth } from '../api.js?v=26';
+import { h, fmtTime, fmtDay, uid, bus, toast, copyText } from '../utils.js?v=26';
+import { state, getMsgs, upsert, removeMsg, chatTitle, isSaved } from '../state.js?v=26';
+import { loadChats, syncChat, markRead, sendTyping, isGhost, nextPollIn, refreshNow } from '../live.js?v=26';
+import { settings, saveSettings } from '../settings.js?v=26';
+import { markLocal, localUnread } from '../localread.js?v=26';
+import { go, url } from '../router2.js?v=26';
+import { icon, iconButton } from '../icons.js?v=26';
+import { avatar, contextMenu, confirmBox, modal, ibtn } from '../ui.js?v=26';
+import { renderMessage } from '../components/message.js?v=26';
+import { giftModal, pollModal, scheduleModal, scheduledModal, searchModal, pinsModal, groupInfo, newGroupModal, joinByLink } from '../components/modals.js?v=26';
+import { listArchived, deleteArchived, clearArchived, clearSpyCache, archiveClearedChat, spyMediaUrl, archiveDeleted, rememberMessage } from '../spy.js?v=26';
 
 const TTLS = [[0, 'выкл'], [60, '1 мин'], [3600, '1 ч'], [86400, '1 день'], [604800, '1 нед']];
 
@@ -48,6 +49,8 @@ export function mount(root, ctx) {
   const fileBtn = h('label', { class: 'ibtn', title: 'Файл' }); fileBtn.append(icon('attach', 22), fileInp);
   const composer = h('div', { class: 'composer' }, fileBtn, plus, input, iconButton('send', 'Отправить', send, 'primary'));
   const noWrite = h('div', { class: 'nowrite hidden' });
+  const spyButton = iconButton('spyTrash', 'Архив Шпиона', openSpyArchive);
+  spyButton.classList.add('spy-trash');
   const thread = h('section', { class: 'thread hidden' }, head, pinBar, msgsEl, noteBar, composer, noWrite);
   const empty = h('div', { class: 'empty' }, 'Выберите диалог');
   const dview = h('div', { class: 'dview', style: 'display:flex;flex-direction:column;min-height:0;min-width:0;height:100%' }, thread, empty);
@@ -108,15 +111,64 @@ export function mount(root, ctx) {
     composer.classList.toggle('hidden', !canWrite);
     noWrite.classList.toggle('hidden', canWrite);
     noWrite.replaceChildren(icon('lock', 18), document.createTextNode(c.isSecret ? ' Секретные чаты в этом клиенте не поддерживаются' : ' Писать сюда сейчас нельзя'));
+    spyButton.hidden = !settings.spy;
+    spyButton.classList.toggle('on', !!settings.spy);
     head.replaceChildren(
       h('a', { href: url('/web/dialogs'), class: 'ibtn back', title: 'Назад', onclick: e => { e.preventDefault(); go('/web/dialogs'); } }, icon('back', 20)),
       h('div', { class: 'hinfo', onclick: openInfo }, avatar(c.type === 'dm' ? c.peer?.avatarUrl : c.avatarUrl, chatTitle(c), 40),
         h('div', {}, h('div', { class: 'ht' }, isSaved(c) ? h('span', { class: 'fav' }, icon('starFilled', 16)) : null, chatTitle(c)), h('div', { class: 'hs' }, statusText(c)))),
+      spyButton,
       ibtn('🔍', 'Поиск', () => searchModal(c.id, jump)), ibtn('⋮', 'Меню', headMenu));
     const pin = c.pinnedMessages?.[0];
     pinBar.classList.toggle('hidden', !pin);
     pinBar.replaceChildren(...(pin ? [icon('pin', 14), h('span', {}, pin.body || 'Вложение')] : []));
     pinBar.onclick = () => pinsModal(c, jump);
+  }
+
+  async function openSpyArchive() {
+    const c = chat(); if (!c) return;
+    const list = h('div', { class: 'spy-archive' }, h('div', { class: 'muted' }, 'Загрузка архива…'));
+    const clear = h('button', { class: 'btn danger sm', onclick: async () => {
+      if (!await confirmBox('Удалить локальный архив этого чата?', 'Удалить архив', true)) return;
+      try { await clearArchived(c.id); await draw(); } catch (e) { toast(e.message); }
+    } }, icon('trash', 16), 'Очистить архив');
+    const clearCache = h('button', { class: 'btn sm', onclick: async () => {
+      if (!await confirmBox('Удалить временные снимки доступных сообщений этого чата и освободить место? Архив уже удалённых сообщений останется.', 'Очистить кэш', true)) return;
+      try {
+        await clearSpyCache(c.id);
+        toast('Временный кэш чата очищен');
+      } catch (e) { toast(e.message); }
+    } }, icon('trash', 16), 'Очистить кэш чата');
+    const md = modal('Шпион · удалённые сообщения', list, [clearCache, clear]);
+    async function draw() {
+      try {
+        const records = await listArchived(c.id);
+        list.replaceChildren(...(records.length ? records.map(record => {
+          const m = record.message;
+          const sender = m?.senderName || (m?.senderId === me.id ? 'Вы' : 'Сообщение');
+          const media = (m?.attachments || []).map(a => {
+            const preview = h('div', { class: 'spy-media' }, a.meta?.filename || a.kind || 'Вложение',
+              a.spyMediaError ? h('small', { class: 'muted' }, a.spyMediaError) : null);
+            if (a.spyBlob) spyMediaUrl(a).then(src => {
+              preview.replaceChildren(a.kind === 'image' || a.meta?.isSticker
+                ? h('img', { src, alt: a.meta?.filename || 'Сохранённое фото' })
+                : h('video', { src, controls: true, preload: 'metadata' }));
+            }).catch(() => {});
+            return preview;
+          });
+          const remove = h('button', { class: 'ibtn spy-record-delete', title: 'Удалить из архива', onclick: async () => {
+            try { await deleteArchived(record.key); await draw(); } catch (e) { toast(e.message); }
+          } }, icon('trash', 17));
+          return h('article', { class: 'spy-record' },
+            h('div', { class: 'spy-record-head' }, h('b', {}, sender), h('time', { class: 'muted small' }, fmtTime(record.deletedAt)), remove),
+            h('div', { class: 'spy-record-meta muted small' }, `${record.chatTitle || chatTitle(c)} · ${m?.seq != null ? `seq ${m.seq} · ` : ''}${m?.createdAt ? fmtTime(m.createdAt) : 'сообщение уже удалено до входа'}`),
+            m?.body ? h('div', { class: 'spy-record-body' }, m.body) : null,
+            media,
+            !m?.body && !(m?.attachments || []).length ? h('div', { class: 'muted small' }, `Нет доступного снимка сообщения · ${record.source}`) : null);
+        }) : [h('div', { class: 'muted pad' }, 'Пока нет удалённых сообщений') ]));
+      } catch (e) { list.replaceChildren(h('div', { class: 'muted pad' }, `Не удалось открыть локальный архив: ${e.message}`)); }
+    }
+    await draw();
   }
 
   function openInfo() {
@@ -141,7 +193,12 @@ export function mount(root, ctx) {
       { label: c.archived ? 'Вернуть из архива' : 'В архив', onclick: () => setState({ archived: !c.archived }) },
       { label: 'Очистить у себя', danger: true, onclick: async () => {
         if (!await confirmBox('Очистить историю только у вас?', 'Очистить', true)) return;
-        try { await api('POST', `/chats/${c.id}/clear`, { forEveryone: false }); state.msgs.delete(c.id); renderMsgs(true); loadChats(); } catch (er) { toast(er.message); }
+        try {
+          if (settings.spy) for (const m of getMsgs(c.id)) await rememberMessage(c.id, m, 'before-clear', { saveMedia: true });
+          await api('POST', `/chats/${c.id}/clear`, { forEveryone: false });
+          if (settings.spy) await archiveClearedChat(c.id);
+          state.msgs.delete(c.id); renderMsgs(true); loadChats();
+        } catch (er) { toast(er.message); }
       } },
       c.type !== 'dm' ? { label: 'Выйти', danger: true, onclick: async () => {
         if (!await confirmBox('Выйти из чата?', 'Выйти', true)) return;
@@ -227,6 +284,7 @@ export function mount(root, ctx) {
     const prev = msgsEl.scrollHeight;
     try {
       const r = await api('GET', `/chats/${id}/messages?limit=50&beforeSeq=${arr[0].seq}`);
+      if (settings.spy) for (const m of r.messages) await rememberMessage(id, m, 'history', { saveMedia: true });
       r.messages.forEach(m => upsert(id, m));
       renderMsgs(); msgsEl.scrollTop = msgsEl.scrollHeight - prev;
     } catch (e) { toast(e.message); }
@@ -241,6 +299,7 @@ export function mount(root, ctx) {
     if (flash()) return;
     try {
       const r = await api('GET', `/chats/${c.id}/messages/around/${id}`);
+      if (settings.spy) for (const m of r.messages) await rememberMessage(c.id, m, 'around', { saveMedia: true });
       r.messages.forEach(m => upsert(c.id, m)); renderMsgs(); setTimeout(flash, 30);
     } catch (e) { toast(e.message); }
   }
@@ -268,7 +327,12 @@ export function mount(root, ctx) {
   }
   async function del(m) {
     if (!await confirmBox('Удалить сообщение у всех?', 'Удалить', true)) return;
-    try { await api('DELETE', `/chats/${m.chatId}/messages/${m.id}`); removeMsg(m.chatId, m.id); renderMsgs(); loadChats(); } catch (e) { toast(e.message); }
+    try {
+      if (settings.spy) await rememberMessage(m.chatId, m, 'before-delete', { saveMedia: true });
+      await api('DELETE', `/chats/${m.chatId}/messages/${m.id}`);
+      if (settings.spy) await archiveDeleted(m.chatId, m, { source: 'self-delete' });
+      removeMsg(m.chatId, m.id); renderMsgs(); loadChats();
+    } catch (e) { toast(e.message); }
   }
 
   // ---------- отправка ----------
@@ -357,7 +421,7 @@ export function mount(root, ctx) {
   offs.push(bus.on('chats', () => { renderList(); renderHead(); }));
   offs.push(bus.on('messages', id => { if (id === state.current) renderMsgs(); }));
   offs.push(bus.on('typing', renderHead));
-  offs.push(bus.on('settings', renderGhostUi));
+  offs.push(bus.on('settings', () => { renderGhostUi(); renderList(); renderHead(); }));
   const t = setInterval(renderGhostUi, 1000);
   const onVis = () => { if (!document.hidden) renderMsgs(); };
   document.addEventListener('visibilitychange', onVis);

@@ -19,6 +19,7 @@ const P = {
   edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
   copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
   trash: '<path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',
+  spyTrash: '<path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13M10 11v6M14 11v6"/><path d="M12 10v5"/>',
   pin: '<path d="M12 17v5M9 3h6l-1 6 3 3v2H7v-2l3-3z"/>',
   archive: '<path d="M3 5h18v4H3zM5 9v11h14V9M10 13h4"/>',
   bellOff: '<path d="M3 3l18 18M8.7 8.7A6 6 0 0 0 6 13v5h12M18 13v-1a6 6 0 0 0-6-6"/><path d="M10 21h4"/>',
