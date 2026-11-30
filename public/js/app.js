@@ -5,11 +5,11 @@ import { state } from './state.js';
 import { settings, saveSettings, applyTheme } from './settings.js';
 import * as live from './live.js';
 import * as login from './pages/login.js';
-import * as dialogs from './pages/dialogs.js';
-import * as profile from './pages/profile.js';
-import * as me from './pages/me.js';
-import * as search from './pages/search.js';
-import * as settingsPage from './pages/settings.js';
+import * as dialogs from './pages/dialogs.js?v=4';
+import * as profile from './pages/profile.js?v=4';
+import * as me from './pages/me.js?v=4';
+import * as search from './pages/search.js?v=4';
+import * as settingsPage from './pages/settings.js?v=4';
 
 applyTheme();
 const root = document.getElementById('app');

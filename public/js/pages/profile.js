@@ -2,7 +2,7 @@ import { api, auth, mediaUrl } from '../api.js';
 import { h, fmtTime, toast, copyText, put } from '../utils.js';
 import { avatar } from '../ui.js';
 import { giftById } from '../gifts.js';
-import { giftModal } from '../components/modals.js';
+import { giftModal } from '../components/modals.js?v=4';
 import { go } from '../router2.js';
 import { loadChats } from '../live.js';
 

@@ -6,7 +6,7 @@ import { settings, saveSettings } from '../settings.js';
 import { go, url } from '../router2.js';
 import { avatar, contextMenu, confirmBox, modal, ibtn } from '../ui.js';
 import { renderMessage } from '../components/message.js';
-import { giftModal, pollModal, scheduleModal, scheduledModal, searchModal, pinsModal, groupInfo, newGroupModal, joinByLink } from '../components/modals.js';
+import { giftModal, pollModal, scheduleModal, scheduledModal, searchModal, pinsModal, groupInfo, newGroupModal, joinByLink } from '../components/modals.js?v=4';
 
 const TTLS = [[0, 'выкл'], [60, '1 мин'], [3600, '1 ч'], [86400, '1 день'], [604800, '1 нед']];
 
