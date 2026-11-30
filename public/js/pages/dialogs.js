@@ -1,14 +1,14 @@
-import { api, auth } from '../api.js?v=22';
-import { h, fmtTime, fmtDay, uid, bus, toast, copyText } from '../utils.js?v=22';
-import { state, getMsgs, upsert, removeMsg, chatTitle, isSaved } from '../state.js?v=22';
-import { loadChats, syncChat, markRead, sendTyping, isGhost, nextPollIn, refreshNow } from '../live.js?v=22';
-import { settings, saveSettings } from '../settings.js?v=22';
-import { markLocal, localUnread } from '../localread.js?v=22';
-import { go, url } from '../router2.js?v=22';
-import { icon, iconButton } from '../icons.js?v=22';
-import { avatar, contextMenu, confirmBox, modal, ibtn } from '../ui.js?v=22';
-import { renderMessage } from '../components/message.js?v=22';
-import { giftModal, pollModal, scheduleModal, scheduledModal, searchModal, pinsModal, groupInfo, newGroupModal, joinByLink } from '../components/modals.js?v=22';
+import { api, auth } from '../api.js?v=23';
+import { h, fmtTime, fmtDay, uid, bus, toast, copyText } from '../utils.js?v=23';
+import { state, getMsgs, upsert, removeMsg, chatTitle, isSaved } from '../state.js?v=23';
+import { loadChats, syncChat, markRead, sendTyping, isGhost, nextPollIn, refreshNow } from '../live.js?v=23';
+import { settings, saveSettings } from '../settings.js?v=23';
+import { markLocal, localUnread } from '../localread.js?v=23';
+import { go, url } from '../router2.js?v=23';
+import { icon, iconButton } from '../icons.js?v=23';
+import { avatar, contextMenu, confirmBox, modal, ibtn } from '../ui.js?v=23';
+import { renderMessage } from '../components/message.js?v=23';
+import { giftModal, pollModal, scheduleModal, scheduledModal, searchModal, pinsModal, groupInfo, newGroupModal, joinByLink } from '../components/modals.js?v=23';
 
 const TTLS = [[0, 'выкл'], [60, '1 мин'], [3600, '1 ч'], [86400, '1 день'], [604800, '1 нед']];
 
@@ -60,7 +60,8 @@ export function mount(root, ctx) {
     arr.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
     items.replaceChildren(...arr.map(c => {
       const lm = c.lastMessage;
-      const unread = localUnread(c.id, state.msgs.get(c.id), me.id, c.unread);
+      const latestSeq = c.lastMessage?.seq || c.lastSeq || 0;
+      const unread = localUnread(c.id, state.msgs.get(c.id), me.id, c.unread, latestSeq);
       return h('a', { href: url('/web/dialogs/' + c.id), class: 'item' + (c.id === state.current ? ' active' : ''), onclick: e => openFromList(e, c.id) },
         avatar(c.type === 'dm' ? c.peer?.avatarUrl : c.avatarUrl, chatTitle(c)),
         h('div', { class: 'ib' },
