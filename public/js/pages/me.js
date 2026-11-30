@@ -1,10 +1,10 @@
-import { api, auth, mediaUrl } from '../api.js?v=7';
-import { h, toast, copyText, put } from '../utils.js?v=7';
-import { avatar, askText } from '../ui.js?v=7';
-import { state } from '../state.js?v=7';
-import { bus } from '../utils.js?v=7';
-import { go } from '../router2.js?v=7';
-import { icon } from '../icons.js?v=7';
+import { api, auth, mediaUrl } from '../api.js?v=8';
+import { h, toast, copyText, put } from '../utils.js?v=8';
+import { avatar, askText } from '../ui.js?v=8';
+import { state } from '../state.js?v=8';
+import { bus } from '../utils.js?v=8';
+import { go } from '../router2.js?v=8';
+import { icon } from '../icons.js?v=8';
 
 export function mount(root) {
   const inner = h('div', { class: 'page-in' });
@@ -43,7 +43,7 @@ export function mount(root) {
     put(inner, 
       h('h2', {}, 'Мой профиль'),
       h('div', { class: 'card inline', style: 'justify-content:space-between' },
-        h('div', {}, h('div', { class: 'muted small' }, 'Баланс'), h('div', { class: 'pname' }, `🪙 ${state.coins}`)),
+        h('div', {}, h('div', { class: 'muted small' }, 'Баланс'), h('div', { class: 'pname inline balance' }, icon('coin', 26), h('span', {}, state.coins))),
         h('button', { class: 'btn', onclick: () => go('/web/profile/' + u.id) }, 'Как меня видят')),
       h('h3', {}, 'Фото'),
       h('div', { class: 'inline' }, avatar(u.avatarUrl, u.displayName, 72),

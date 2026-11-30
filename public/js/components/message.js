@@ -1,9 +1,9 @@
-import { h, fmtTime } from '../utils.js?v=7';
-import { mediaUrl } from '../api.js?v=7';
-import { giftById } from '../gifts.js?v=7';
-import { go } from '../router2.js?v=7';
-import { avatar } from '../ui.js?v=7';
-import { icon } from '../icons.js?v=7';
+import { h, fmtTime } from '../utils.js?v=8';
+import { mediaUrl } from '../api.js?v=8';
+import { giftById } from '../gifts.js?v=8';
+import { go } from '../router2.js?v=8';
+import { avatar } from '../ui.js?v=8';
+import { icon } from '../icons.js?v=8';
 
 const URL_RE = /(https?:\/\/[^\s<]+)/g;
 export const linkify = text => text.split(URL_RE).map((p, i) => i % 2 ? h('a', { href: p, target: '_blank', rel: 'noopener noreferrer' }, p) : p);
@@ -44,7 +44,7 @@ function giftCard(m, X) {
   const acts = [];
   if (!mine && X.chat.type === 'dm') {
     if (hidden) acts.push(h('button', { class: 'btn sm', onclick: () => X.acts.gift(m, { revealed: true }) }, 'Открыть'));
-    if (!m.giftSold) acts.push(h('button', { class: 'btn sm', onclick: () => X.acts.gift(m, { sold: true }) }, `Продать за ${Math.floor(m.giftPrice * 0.95)} 🪙`));
+    if (!m.giftSold) acts.push(h('button', { class: 'btn sm', onclick: () => X.acts.gift(m, { sold: true }) }, 'Продать за ', icon('coin', 15), Math.floor(m.giftPrice * 0.95)));
     acts.push(h('button', { class: 'btn sm', onclick: () => X.acts.gift(m, { hidden: !m.giftHidden }) }, m.giftHidden ? 'Показать в профиле' : 'Скрыть в профиле'));
   }
   return h('div', { class: 'giftcard' },
@@ -52,7 +52,7 @@ function giftCard(m, X) {
     h('div', { class: 'gname' }, hidden ? 'Скрытый подарок' : (g?.name || m.giftId)),
     m.giftCaption ? h('div', { class: 'gcap' }, m.giftCaption) : null,
     sender,
-    h('div', { class: 'gmeta' }, `${m.giftPrice} 🪙` + (m.giftAnonymous ? ' · анонимно' : '') + (m.giftSold ? ' · продан' : '')),
+    h('div', { class: 'gmeta inline' }, icon('coin', 13), m.giftPrice, m.giftAnonymous ? ' · анонимно' : null, m.giftSold ? ' · продан' : null),
     acts.length ? h('div', { class: 'gacts' }, acts) : null);
 }
 

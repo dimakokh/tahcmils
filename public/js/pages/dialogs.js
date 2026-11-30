@@ -1,13 +1,13 @@
-import { api, auth } from '../api.js?v=7';
-import { h, fmtTime, fmtDay, uid, bus, toast, copyText } from '../utils.js?v=7';
-import { state, getMsgs, upsert, removeMsg, chatTitle } from '../state.js?v=7';
-import { loadChats, syncChat, markRead, sendTyping, isGhost, nextPollIn } from '../live.js?v=7';
-import { settings, saveSettings } from '../settings.js?v=7';
-import { go, url } from '../router2.js?v=7';
-import { icon, iconButton } from '../icons.js?v=7';
-import { avatar, contextMenu, confirmBox, modal, ibtn } from '../ui.js?v=7';
-import { renderMessage } from '../components/message.js?v=7';
-import { giftModal, pollModal, scheduleModal, scheduledModal, searchModal, pinsModal, groupInfo, newGroupModal, joinByLink } from '../components/modals.js?v=7';
+import { api, auth } from '../api.js?v=8';
+import { h, fmtTime, fmtDay, uid, bus, toast, copyText } from '../utils.js?v=8';
+import { state, getMsgs, upsert, removeMsg, chatTitle, isSaved } from '../state.js?v=8';
+import { loadChats, syncChat, markRead, sendTyping, isGhost, nextPollIn } from '../live.js?v=8';
+import { settings, saveSettings } from '../settings.js?v=8';
+import { go, url } from '../router2.js?v=8';
+import { icon, iconButton } from '../icons.js?v=8';
+import { avatar, contextMenu, confirmBox, modal, ibtn } from '../ui.js?v=8';
+import { renderMessage } from '../components/message.js?v=8';
+import { giftModal, pollModal, scheduleModal, scheduledModal, searchModal, pinsModal, groupInfo, newGroupModal, joinByLink } from '../components/modals.js?v=8';
 
 const TTLS = [[0, 'выкл'], [60, '1 мин'], [3600, '1 ч'], [86400, '1 день'], [604800, '1 нед']];
 
@@ -56,7 +56,8 @@ export function mount(root, ctx) {
         h('div', { class: 'ib' },
           h('div', { class: 'it' }, h('span', { class: 'ititle', style: 'display:flex;align-items:center;gap:4px' },
             c.pinned ? icon('pin', 13) : null, c.notifMuted ? icon('bellOff', 13) : null,
-            h('span', { style: 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, chatTitle(c))),
+            h('span', { style: 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap' },
+              isSaved(c) ? h('span', { class: 'fav' }, icon('starFilled', 13)) : null, chatTitle(c))),
             h('span', { class: 'itime' }, lm ? fmtTime(lm.createdAt) : '')),
           h('div', { class: 'ib2' }, h('span', { class: 'ilast' }, lm ? ((c.type !== 'dm' && lm.senderName && !lm.isSystem ? lm.senderName + ': ' : '') + (lm.body || '')) : 'Нет сообщений'),
             c.unread ? h('span', { class: 'badge' + (c.notifMuted ? ' muted' : '') }, c.unread) : null)));
@@ -99,7 +100,7 @@ export function mount(root, ctx) {
     head.replaceChildren(
       h('a', { href: url('/web/dialogs'), class: 'ibtn back', title: 'Назад', onclick: e => { e.preventDefault(); go('/web/dialogs'); } }, icon('back', 20)),
       h('div', { class: 'hinfo', onclick: openInfo }, avatar(c.type === 'dm' ? c.peer?.avatarUrl : c.avatarUrl, chatTitle(c), 40),
-        h('div', {}, h('div', { class: 'ht' }, chatTitle(c)), h('div', { class: 'hs' }, statusText(c)))),
+        h('div', {}, h('div', { class: 'ht' }, isSaved(c) ? h('span', { class: 'fav' }, icon('starFilled', 16)) : null, chatTitle(c)), h('div', { class: 'hs' }, statusText(c)))),
       ibtn('🔍', 'Поиск', () => searchModal(c.id, jump)), ibtn('⋮', 'Меню', headMenu));
     const pin = c.pinnedMessages?.[0];
     pinBar.classList.toggle('hidden', !pin);

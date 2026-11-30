@@ -160,4 +160,7 @@ body{font-size:16px}
 .meta .ico{width:12px;height:12px}
 .row:hover .mbtn{display:grid}
 .logo .ico{color:var(--accent)}
+.fav{display:inline-flex;vertical-align:-2px;color:#f5a623}
+.balance .ico{color:var(--accent)}
+.gp .ico,.gmeta .ico,.gs .ico{color:var(--accent)}
 

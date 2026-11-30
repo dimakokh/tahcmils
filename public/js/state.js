@@ -1,4 +1,4 @@
-import { bus } from './utils.js?v=7';
+import { bus } from './utils.js?v=8';
 
 export const state = {
   chats: [],
@@ -32,8 +32,10 @@ export function removeMsg(chatId, id) {
   if (i >= 0) arr.splice(i, 1);
 }
 
+export const isSaved = c => c.type === 'dm' && c.title === 'saved';
+
 export function chatTitle(c) {
-  if (c.type === 'dm') return c.title === 'saved' ? '⭐ Избранное' : (c.peer?.displayName || 'Чат');
+  if (c.type === 'dm') return isSaved(c) ? 'Избранное' : (c.peer?.displayName || 'Чат');
   return c.title || 'Чат';
 }
 

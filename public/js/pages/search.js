@@ -1,10 +1,10 @@
-import { api } from '../api.js?v=7';
-import { h, toast, put } from '../utils.js?v=7';
-import { avatar } from '../ui.js?v=7';
-import { go } from '../router2.js?v=7';
-import { loadChats } from '../live.js?v=7';
-import { newGroupModal, joinByLink } from '../components/modals.js?v=7';
-import { icon } from '../icons.js?v=7';
+import { api } from '../api.js?v=8';
+import { h, toast, put } from '../utils.js?v=8';
+import { avatar } from '../ui.js?v=8';
+import { go } from '../router2.js?v=8';
+import { loadChats } from '../live.js?v=8';
+import { newGroupModal, joinByLink } from '../components/modals.js?v=8';
+import { icon } from '../icons.js?v=8';
 
 export function mount(root) {
   const res = h('div', {});
@@ -35,7 +35,7 @@ export function mount(root) {
       put(res, 
         r.users.length ? h('h3', {}, 'Люди') : null,
         h('div', { class: 'list' }, r.users.map(u => h('div', { class: 'li', onclick: () => go('/web/profile/' + u.id) }, avatar(u.avatarUrl, u.displayName, 40),
-          h('div', { class: 'grow' }, h('div', { class: 't' }, u.displayName + (u.verified ? ' ✔️' : '') + (u.supporter ? ' ⭐' : '')), h('div', { class: 's' }, '@' + u.username))))),
+          h('div', { class: 'grow' }, h('div', { class: 't inline' }, u.displayName, u.verified ? icon('check', 14) : null, u.supporter ? h('span', { class: 'fav' }, icon('starFilled', 14)) : null), h('div', { class: 's' }, '@' + u.username))))),
         r.groups.length ? h('h3', {}, 'Группы и каналы') : null,
         h('div', { class: 'list' }, r.groups.map(groupRow)),
         !r.users.length && !r.groups.length ? h('div', { class: 'muted pad' }, 'Ничего не найдено') : null);

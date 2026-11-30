@@ -1,11 +1,11 @@
-import { h, uid, toast, bus, copyText, fmtTime } from '../utils.js?v=7';
-import { api, auth } from '../api.js?v=7';
-import { modal, avatar, askText } from '../ui.js?v=7';
-import { GIFTS } from '../gifts.js?v=7';
-import { state, chatTitle } from '../state.js?v=7';
-import { go } from '../router2.js?v=7';
-import { loadChats } from '../live.js?v=7';
-import { icon } from '../icons.js?v=7';
+import { h, uid, toast, bus, copyText, fmtTime } from '../utils.js?v=8';
+import { api, auth } from '../api.js?v=8';
+import { modal, avatar, askText } from '../ui.js?v=8';
+import { GIFTS } from '../gifts.js?v=8';
+import { state, chatTitle } from '../state.js?v=8';
+import { go } from '../router2.js?v=8';
+import { loadChats } from '../live.js?v=8';
+import { icon } from '../icons.js?v=8';
 
 const field = (label, el) => h('div', { class: 'field' }, h('label', {}, label), el);
 
@@ -24,12 +24,12 @@ export function giftModal(chatId, onSent) {
   const grid = h('div', { class: 'gift-grid' }, GIFTS.map(g => {
     const b = h('button', { class: 'gift', onclick: () => {
       sel = g; grid.querySelectorAll('.gift').forEach(x => x.classList.remove('on')); b.classList.add('on');
-      send.textContent = `Отправить ${g.e} · ${g.price} 🪙`; send.disabled = false;
-    } }, h('span', { class: 'ge' }, g.e), h('span', { class: 'gp' }, g.price + ' 🪙'));
+      send.replaceChildren(document.createTextNode(`Отправить ${g.e} · `), icon('coin', 16), document.createTextNode(String(g.price))); send.disabled = false;
+    } }, h('span', { class: 'ge' }, g.e), h('span', { class: 'gp inline' }, icon('coin', 13), g.price));
     return b;
   }));
-  const bal = h('div', { class: 'muted' }, `Баланс: ${state.coins} 🪙`);
-  const off = bus.on('coinsvalue', v => { bal.textContent = `Баланс: ${v} 🪙`; });
+  const bal = h('div', { class: 'muted inline' }, 'Баланс:', icon('coin', 16), h('span', {}, state.coins));
+  const off = bus.on('coinsvalue', v => { bal.lastChild.textContent = v; });
   const md = modal('Подарок', h('div', {}, bal, grid, cap,
     h('label', { class: 'switch' }, anon, ' Анонимно'), h('label', { class: 'switch' }, mask, ' Скрыть подарок до открытия')), [send]);
   bus.emit('coins');

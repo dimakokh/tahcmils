@@ -1,11 +1,11 @@
-import { api, auth, mediaUrl } from '../api.js?v=7';
-import { h, fmtTime, toast, copyText, put } from '../utils.js?v=7';
-import { avatar } from '../ui.js?v=7';
-import { giftById } from '../gifts.js?v=7';
-import { giftModal } from '../components/modals.js?v=7';
-import { go } from '../router2.js?v=7';
-import { icon } from '../icons.js?v=7';
-import { loadChats } from '../live.js?v=7';
+import { api, auth, mediaUrl } from '../api.js?v=8';
+import { h, fmtTime, toast, copyText, put } from '../utils.js?v=8';
+import { avatar } from '../ui.js?v=8';
+import { giftById } from '../gifts.js?v=8';
+import { giftModal } from '../components/modals.js?v=8';
+import { go } from '../router2.js?v=8';
+import { icon } from '../icons.js?v=8';
+import { loadChats } from '../live.js?v=8';
 
 const senderCache = new Map();
 
@@ -59,7 +59,7 @@ export function mount(root, ctx) {
     put(inner, 
       banner,
       h('div', { class: 'phead' }, avatar(u.deleted ? null : u.avatarUrl, name, 88),
-        h('div', { style: 'padding-bottom:6px' }, h('div', { class: 'pname' }, name + (u.verified ? ' ✔️' : '') + (u.supporter ? ' ⭐' : '')),
+        h('div', { style: 'padding-bottom:6px' }, h('div', { class: 'pname inline' }, name, u.verified ? icon('check', 18) : null, u.supporter ? h('span', { class: 'fav' }, icon('starFilled', 18)) : null),
           h('div', { class: 'muted' }, (u.username ? '@' + u.username + ' · ' : '') + (u.deleted ? '' : status)))),
       h('div', { class: 'chips' },
         u.isBot ? h('span', { class: 'chip' }, '🤖 бот') : null,
@@ -82,7 +82,7 @@ export function mount(root, ctx) {
             h('div', { class: 'ge' }, gi?.e || '🎁'),
             h('div', { class: 'gi-body' },
               h('div', { class: 'gt' }, gi?.name || g.giftId),
-              h('div', { class: 'gs' }, `${g.giftPrice} 🪙 · ${fmtTime(g.createdAt)}`),
+              h('div', { class: 'gs inline' }, icon('coin', 13), g.giftPrice, ' · ' + fmtTime(g.createdAt)),
               g.giftCaption ? h('div', { class: 'gs' }, g.giftCaption) : null,
               sender));
         }))) : null,
