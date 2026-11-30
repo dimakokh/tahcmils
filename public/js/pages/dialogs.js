@@ -1,14 +1,14 @@
-import { api, auth } from '../api.js?v=19';
-import { h, fmtTime, fmtDay, uid, bus, toast, copyText } from '../utils.js?v=19';
-import { state, getMsgs, upsert, removeMsg, chatTitle, isSaved } from '../state.js?v=19';
-import { loadChats, syncChat, markRead, sendTyping, isGhost, nextPollIn, refreshNow } from '../live.js?v=19';
-import { settings, saveSettings } from '../settings.js?v=19';
-import { markLocal, localUnread } from '../localread.js?v=19';
-import { go, url } from '../router2.js?v=19';
-import { icon, iconButton } from '../icons.js?v=19';
-import { avatar, contextMenu, confirmBox, modal, ibtn } from '../ui.js?v=19';
-import { renderMessage } from '../components/message.js?v=19';
-import { giftModal, pollModal, scheduleModal, scheduledModal, searchModal, pinsModal, groupInfo, newGroupModal, joinByLink } from '../components/modals.js?v=19';
+import { api, auth } from '../api.js?v=20';
+import { h, fmtTime, fmtDay, uid, bus, toast, copyText } from '../utils.js?v=20';
+import { state, getMsgs, upsert, removeMsg, chatTitle, isSaved } from '../state.js?v=20';
+import { loadChats, syncChat, markRead, sendTyping, isGhost, nextPollIn, refreshNow } from '../live.js?v=20';
+import { settings, saveSettings } from '../settings.js?v=20';
+import { markLocal, localUnread } from '../localread.js?v=20';
+import { go, url } from '../router2.js?v=20';
+import { icon, iconButton } from '../icons.js?v=20';
+import { avatar, contextMenu, confirmBox, modal, ibtn } from '../ui.js?v=20';
+import { renderMessage } from '../components/message.js?v=20';
+import { giftModal, pollModal, scheduleModal, scheduledModal, searchModal, pinsModal, groupInfo, newGroupModal, joinByLink } from '../components/modals.js?v=20';
 
 const TTLS = [[0, 'выкл'], [60, '1 мин'], [3600, '1 ч'], [86400, '1 день'], [604800, '1 нед']];
 
@@ -26,6 +26,8 @@ export function mount(root, ctx) {
     refreshBtn.disabled = true;
     try { await refreshNow(); } finally { refreshBtn.disabled = false; renderGhostUi(); }
   });
+  refreshBtn.querySelector('.ico').setAttribute('width', '28');
+  refreshBtn.querySelector('.ico').setAttribute('height', '28');
   ghostInfo.append(icon('ghost', 14), ghostText, refreshBtn);
   const archBtn = ibtn('🗄', 'Архив', () => { showArchived = !showArchived; archBtn.classList.toggle('on', showArchived); renderList(); });
   const newBtn = ibtn('✚', 'Новая группа или вступить по ссылке', e => contextMenu(e, [

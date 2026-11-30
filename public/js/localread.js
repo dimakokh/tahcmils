@@ -1,5 +1,5 @@
 // Локальное прочтение: отмечаем просмотренные сообщения без отправки read на сервер.
-import { settings } from './settings.js?v=19';
+import { settings } from './settings.js?v=20';
 
 const KEY = 'tm_localread';
 let data;
