@@ -3,7 +3,7 @@ import { h, fmtTime, toast, copyText, put } from '../utils.js';
 import { avatar } from '../ui.js';
 import { giftById } from '../gifts.js';
 import { giftModal } from '../components/modals.js';
-import { go } from '../router.js';
+import { go } from '../router2.js';
 import { loadChats } from '../live.js';
 
 export function mount(root, ctx) {

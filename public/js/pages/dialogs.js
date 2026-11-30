@@ -3,7 +3,7 @@ import { h, fmtTime, fmtDay, uid, bus, toast, copyText } from '../utils.js';
 import { state, getMsgs, upsert, removeMsg, chatTitle } from '../state.js';
 import { loadChats, syncChat, markRead, sendTyping, isGhost, nextPollIn } from '../live.js';
 import { settings, saveSettings } from '../settings.js';
-import { go, url } from '../router.js';
+import { go, url } from '../router2.js';
 import { avatar, contextMenu, confirmBox, modal, ibtn } from '../ui.js';
 import { renderMessage } from '../components/message.js';
 import { giftModal, pollModal, scheduleModal, scheduledModal, searchModal, pinsModal, groupInfo, newGroupModal, joinByLink } from '../components/modals.js';

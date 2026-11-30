@@ -3,7 +3,7 @@ import { api, auth } from '../api.js';
 import { modal, avatar, askText } from '../ui.js';
 import { GIFTS } from '../gifts.js';
 import { state, chatTitle } from '../state.js';
-import { go } from '../router.js';
+import { go } from '../router2.js';
 import { loadChats } from '../live.js';
 
 const field = (label, el) => h('div', { class: 'field' }, h('label', {}, label), el);

@@ -2,7 +2,7 @@ import { api, auth, logout } from '../api.js';
 import { settings, saveSettings } from '../settings.js';
 import { h, fmtTime, toast } from '../utils.js';
 import { avatar, modal } from '../ui.js';
-import { go } from '../router.js';
+import { go } from '../router2.js';
 
 const WHO = [['everybody', 'Все'], ['contacts', 'Контакты'], ['nobody', 'Никто']];
 const PRIV = [['lastSeen', 'Время визита'], ['photo', 'Фото профиля'], ['bio', 'О себе'], ['messages', 'Кто может писать'], ['groupInvites', 'Приглашения в группы'], ['phone', 'Телефон']];

@@ -1,4 +1,4 @@
-import { route, go, resolve, url } from './router.js';
+import { route, go, resolve, url } from './router2.js';
 import { auth, api } from './api.js';
 import { bus, h } from './utils.js';
 import { state } from './state.js';

@@ -3,7 +3,7 @@ import { h, toast, copyText, put } from '../utils.js';
 import { avatar, askText } from '../ui.js';
 import { state } from '../state.js';
 import { bus } from '../utils.js';
-import { go } from '../router.js';
+import { go } from '../router2.js';
 
 export function mount(root) {
   const inner = h('div', { class: 'page-in' });

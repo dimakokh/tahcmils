@@ -1,7 +1,7 @@
 import { api } from '../api.js';
 import { h, toast, put } from '../utils.js';
 import { avatar } from '../ui.js';
-import { go } from '../router.js';
+import { go } from '../router2.js';
 import { loadChats } from '../live.js';
 import { newGroupModal, joinByLink } from '../components/modals.js';
 
