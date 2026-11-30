@@ -1,6 +1,6 @@
-import { h } from './utils.js?v=9';
-import { mediaUrl } from './api.js?v=9';
-import { icon, iconButton } from './icons.js?v=9';
+import { h } from './utils.js?v=10';
+import { mediaUrl } from './api.js?v=10';
+import { icon, iconButton } from './icons.js?v=10';
 
 const ICONS = { '✚': 'plus', '＋': 'plus', '🔍': 'search', '⋮': 'more', '🗄': 'archive', '✕': 'close', '🔔': 'bell', '🔕': 'bellOff', '⏳': 'clock', '🎁': 'gift', '📊': 'poll', '↩': 'reply', '📌': 'pin', '✎': 'edit', '🗑': 'trash' };
 export const ibtn = (text, title, onclick) => ICONS[text]
@@ -44,10 +44,21 @@ export function contextMenu(e, items) {
       it.icon ? h('span', { class: 'inline' }, icon(it.icon, 18), it.label) : it.label));
   }
   document.body.append(menu);
-  const r = e.currentTarget?.getBoundingClientRect?.();
-  let x = e.clientX || r?.left || 20, y = e.clientY || r?.bottom || 20;
-  x = Math.max(8, Math.min(x, innerWidth - menu.offsetWidth - 8));
-  y = Math.max(8, Math.min(y, innerHeight - menu.offsetHeight - 8));
+  const anchor = e.currentTarget?.getBoundingClientRect?.();
+  const fromButton = e.type !== 'contextmenu' && !!anchor;
+  const box = e.currentTarget?.closest?.('.msgs, .thread, .dlg, .view') || document.documentElement;
+  const cr = box.getBoundingClientRect?.() || { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+  const pad = 8, mw = menu.offsetWidth, mh = menu.offsetHeight;
+  let x = fromButton ? anchor.left : (e.clientX ?? anchor?.left ?? pad);
+  let y = fromButton ? anchor.bottom + 6 : (e.clientY ?? anchor?.bottom ?? pad);
+  // Разворачиваем меню вверх, если внизу не хватает места
+  if (y + mh > cr.bottom - pad) y = anchor ? anchor.top - mh - 6 : cr.bottom - mh - pad;
+  if (x + mw > cr.right - pad && anchor) x = anchor.right - mw;
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, Math.max(lo, hi)));
+  x = clamp(x, cr.left + pad, cr.right - mw - pad);
+  y = clamp(y, cr.top + pad, cr.bottom - mh - pad);
+  x = clamp(x, pad, innerWidth - mw - pad);
+  y = clamp(y, pad, innerHeight - mh - pad);
   menu.style.left = x + 'px'; menu.style.top = y + 'px';
   setTimeout(() => document.addEventListener('pointerdown', off, true));
   return close;

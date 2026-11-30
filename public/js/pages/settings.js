@@ -1,9 +1,9 @@
-import { api, auth, logout } from '../api.js?v=9';
-import { CONFIG } from '../config.js?v=9';
-import { settings, saveSettings } from '../settings.js?v=9';
-import { h, fmtTime, toast } from '../utils.js?v=9';
-import { avatar, modal } from '../ui.js?v=9';
-import { icon } from '../icons.js?v=9';
+import { api, auth, logout } from '../api.js?v=10';
+import { CONFIG } from '../config.js?v=10';
+import { settings, saveSettings } from '../settings.js?v=10';
+import { h, fmtTime, toast } from '../utils.js?v=10';
+import { avatar, modal } from '../ui.js?v=10';
+import { icon } from '../icons.js?v=10';
 
 const WHO = [['everybody', 'Все'], ['contacts', 'Контакты'], ['nobody', 'Никто']];
 const PRIV = [['lastSeen', 'Время визита'], ['photo', 'Фото профиля'], ['bio', 'О себе'], ['messages', 'Кто может писать'], ['groupInvites', 'Приглашения в группы'], ['phone', 'Телефон']];
