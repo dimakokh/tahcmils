@@ -1,10 +1,10 @@
-import { api, auth, mediaUrl } from '../api.js?v=15';
-import { h, toast, copyText, put } from '../utils.js?v=15';
-import { avatar, askText } from '../ui.js?v=15';
-import { state } from '../state.js?v=15';
-import { bus } from '../utils.js?v=15';
-import { go } from '../router2.js?v=15';
-import { icon } from '../icons.js?v=15';
+import { api, auth, mediaUrl } from '../api.js?v=16';
+import { h, toast, copyText, put } from '../utils.js?v=16';
+import { avatar, askText } from '../ui.js?v=16';
+import { state } from '../state.js?v=16';
+import { bus } from '../utils.js?v=16';
+import { go } from '../router2.js?v=16';
+import { icon } from '../icons.js?v=16';
 
 export function mount(root) {
   const inner = h('div', { class: 'page-in' });

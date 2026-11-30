@@ -1,20 +1,24 @@
-import { route, go, resolve, url } from './router2.js?v=15';
-import { icon, iconButton } from './icons.js?v=15';
-import { auth, api } from './api.js?v=15';
-import { bus, h } from './utils.js?v=15';
-import { state } from './state.js?v=15';
-import { settings, saveSettings, applyTheme } from './settings.js?v=15';
-import * as live from './live.js?v=15';
-import * as login from './pages/login.js?v=15';
-import * as dialogs from './pages/dialogs.js?v=15';
-import * as profile from './pages/profile.js?v=15';
-import * as me from './pages/me.js?v=15';
-import * as search from './pages/search.js?v=15';
-import * as settingsPage from './pages/settings.js?v=15';
+import { route, go, resolve, url } from './router2.js?v=16';
+import { icon, iconButton } from './icons.js?v=16';
+import { auth, api } from './api.js?v=16';
+import { bus, h } from './utils.js?v=16';
+import { state } from './state.js?v=16';
+import { settings, saveSettings, applyTheme } from './settings.js?v=16';
+import * as live from './live.js?v=16';
+import * as login from './pages/login.js?v=16';
+import * as dialogs from './pages/dialogs.js?v=16';
+import * as profile from './pages/profile.js?v=16';
+import * as me from './pages/me.js?v=16';
+import * as search from './pages/search.js?v=16';
+import * as settingsPage from './pages/settings.js?v=16';
 
 applyTheme();
 const root = document.getElementById('app');
 let cur = null, shell = null, view = null, coinEl = null, ghostBtn = null, coinTimer = null;
+
+// Маркер фокуса надёжен и для мыши, и для клавиатуры/тач-экранов.
+document.addEventListener('focusin', e => { if (e.target.matches?.('input,textarea,select')) e.target.classList.add('is-focused'); });
+document.addEventListener('focusout', e => { if (e.target.matches?.('input,textarea,select')) e.target.classList.remove('is-focused'); });
 
 const NAV = [['/web/dialogs', 'chat', 'Диалоги'], ['/web/search', 'search', 'Поиск'], ['/web/me', 'user', 'Профиль'], ['/web/settings', 'settings', 'Настройки']];
 

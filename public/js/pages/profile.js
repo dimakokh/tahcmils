@@ -1,11 +1,11 @@
-import { api, auth, mediaUrl } from '../api.js?v=15';
-import { h, fmtTime, toast, copyText, put } from '../utils.js?v=15';
-import { avatar } from '../ui.js?v=15';
-import { giftById } from '../gifts.js?v=15';
-import { giftModal } from '../components/modals.js?v=15';
-import { go } from '../router2.js?v=15';
-import { icon } from '../icons.js?v=15';
-import { loadChats } from '../live.js?v=15';
+import { api, auth, mediaUrl } from '../api.js?v=16';
+import { h, fmtTime, toast, copyText, put } from '../utils.js?v=16';
+import { avatar } from '../ui.js?v=16';
+import { giftById } from '../gifts.js?v=16';
+import { giftModal } from '../components/modals.js?v=16';
+import { go } from '../router2.js?v=16';
+import { icon } from '../icons.js?v=16';
+import { loadChats } from '../live.js?v=16';
 
 const senderCache = new Map();
 
