@@ -1,11 +1,11 @@
-import { h, uid, toast, bus, copyText, fmtTime } from '../utils.js?v=18';
-import { api, auth } from '../api.js?v=18';
-import { modal, avatar, askText } from '../ui.js?v=18';
-import { GIFTS } from '../gifts.js?v=18';
-import { state, chatTitle } from '../state.js?v=18';
-import { go } from '../router2.js?v=18';
-import { loadChats } from '../live.js?v=18';
-import { icon } from '../icons.js?v=18';
+import { h, uid, toast, bus, copyText, fmtTime } from '../utils.js?v=19';
+import { api, auth } from '../api.js?v=19';
+import { modal, avatar, askText } from '../ui.js?v=19';
+import { GIFTS } from '../gifts.js?v=19';
+import { state, chatTitle } from '../state.js?v=19';
+import { go } from '../router2.js?v=19';
+import { loadChats } from '../live.js?v=19';
+import { icon } from '../icons.js?v=19';
 
 const field = (label, el) => h('div', { class: 'field' }, h('label', {}, label), el);
 

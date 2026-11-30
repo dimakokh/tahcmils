@@ -38,7 +38,7 @@ const P = {
   link: '<path d="M10 13a5 5 0 0 0 7 0l2-2a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-2 2a5 5 0 0 0 7 7l1-1"/>',
   check: '<path d="M5 12l4 4 10-10"/>',
   checks: '<path d="M2 12l4 4 9-10M10 15l2 2 10-11"/>',
-  refresh: '<polyline points="20 5 20 11 14 11"/><path d="M19 11a7 7 0 1 0 1 5"/><polyline points="4 19 4 13 10 13"/><path d="M5 13a7 7 0 1 0-1-5"/>',
+  refresh: '<path d="M7.248 1.307A.75.75 0 1 1 8.252.193l2.5 2.25a.75.75 0 0 1 0 1.114l-2.5 2.25a.75.75 0 0 1-1.004-1.114l1.29-1.161a4.5 4.5 0 1 0 3.655 2.832.75.75 0 0 1 1.398-.546A6 6 0 1 1 8.018 2l-.77-.693Z"/>',
   image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="M4 18l5-5 4 4 3-3 4 4"/>',
   video: '<rect x="3" y="5" width="13" height="14" rx="2"/><path d="M16 10l5-3v10l-5-3z"/>',
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
