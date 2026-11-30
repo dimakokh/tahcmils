@@ -2,11 +2,11 @@
 //  Обычный режим: WebSocket — мгновенные события, «в сети», «печатает», прочтение.
 //  Режим призрака: WebSocket НЕ открывается вообще (иначе вы «в сети»),
 //  прочтение и «печатает» не отправляются, всё обновляется опросом раз в N секунд (по умолчанию 30 = 0.5 мин).
-import { CONFIG } from './config.js?v=11';
-import { api, auth, logout, ensureFreshToken } from './api.js?v=11';
-import { settings } from './settings.js?v=11';
-import { state, upsert, removeMsg, setTyping } from './state.js?v=11';
-import { bus } from './utils.js?v=11';
+import { CONFIG } from './config.js?v=12';
+import { api, auth, logout, ensureFreshToken } from './api.js?v=12';
+import { settings } from './settings.js?v=12';
+import { state, upsert, removeMsg, setTyping } from './state.js?v=12';
+import { bus } from './utils.js?v=12';
 
 let ws = null, pollTimer = null, retryTimer = null, retry = 0, running = false, lastTick = 0;
 
@@ -123,6 +123,13 @@ export function start() {
   running = true;
   if (isGhost()) startPoll();
   else { loadChats().catch(() => {}); connect(); }
+}
+
+let refreshing = null;
+// Ручное обновление из таймера опроса: не запускаем параллельные тики.
+export function refreshNow() {
+  if (!refreshing) refreshing = tick().finally(() => { refreshing = null; });
+  return refreshing;
 }
 
 export const nextPollIn = () => Math.max(0, Math.round((lastTick + Math.max(5, settings.pollSec) * 1000 - Date.now()) / 1000));

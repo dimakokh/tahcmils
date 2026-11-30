@@ -1,11 +1,11 @@
-import { api, auth, mediaUrl } from '../api.js?v=11';
-import { h, fmtTime, toast, copyText, put } from '../utils.js?v=11';
-import { avatar } from '../ui.js?v=11';
-import { giftById } from '../gifts.js?v=11';
-import { giftModal } from '../components/modals.js?v=11';
-import { go } from '../router2.js?v=11';
-import { icon } from '../icons.js?v=11';
-import { loadChats } from '../live.js?v=11';
+import { api, auth, mediaUrl } from '../api.js?v=12';
+import { h, fmtTime, toast, copyText, put } from '../utils.js?v=12';
+import { avatar } from '../ui.js?v=12';
+import { giftById } from '../gifts.js?v=12';
+import { giftModal } from '../components/modals.js?v=12';
+import { go } from '../router2.js?v=12';
+import { icon } from '../icons.js?v=12';
+import { loadChats } from '../live.js?v=12';
 
 const senderCache = new Map();
 
@@ -82,7 +82,8 @@ export function mount(root, ctx) {
             h('div', { class: 'ge' }, gi?.e || '🎁'),
             h('div', { class: 'gi-body' },
               h('div', { class: 'gt' }, gi?.name || g.giftId),
-              h('div', { class: 'gs inline' }, icon('coin', 13), g.giftPrice, ' · ' + fmtTime(g.createdAt)),
+              h('div', { class: 'gprice inline' }, icon('coin', 15), h('b', {}, g.giftPrice)),
+              h('div', { class: 'gdate inline' }, icon('clock', 13), fmtTime(g.createdAt)),
               g.giftCaption ? h('div', { class: 'gs' }, g.giftCaption) : null,
               sender));
         }))) : null,

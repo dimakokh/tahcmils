@@ -1,13 +1,13 @@
-import { api, auth } from '../api.js?v=11';
-import { h, fmtTime, fmtDay, uid, bus, toast, copyText } from '../utils.js?v=11';
-import { state, getMsgs, upsert, removeMsg, chatTitle, isSaved } from '../state.js?v=11';
-import { loadChats, syncChat, markRead, sendTyping, isGhost, nextPollIn } from '../live.js?v=11';
-import { settings, saveSettings } from '../settings.js?v=11';
-import { go, url } from '../router2.js?v=11';
-import { icon, iconButton } from '../icons.js?v=11';
-import { avatar, contextMenu, confirmBox, modal, ibtn } from '../ui.js?v=11';
-import { renderMessage } from '../components/message.js?v=11';
-import { giftModal, pollModal, scheduleModal, scheduledModal, searchModal, pinsModal, groupInfo, newGroupModal, joinByLink } from '../components/modals.js?v=11';
+import { api, auth } from '../api.js?v=12';
+import { h, fmtTime, fmtDay, uid, bus, toast, copyText } from '../utils.js?v=12';
+import { state, getMsgs, upsert, removeMsg, chatTitle, isSaved } from '../state.js?v=12';
+import { loadChats, syncChat, markRead, sendTyping, isGhost, nextPollIn, refreshNow } from '../live.js?v=12';
+import { settings, saveSettings } from '../settings.js?v=12';
+import { go, url } from '../router2.js?v=12';
+import { icon, iconButton } from '../icons.js?v=12';
+import { avatar, contextMenu, confirmBox, modal, ibtn } from '../ui.js?v=12';
+import { renderMessage } from '../components/message.js?v=12';
+import { giftModal, pollModal, scheduleModal, scheduledModal, searchModal, pinsModal, groupInfo, newGroupModal, joinByLink } from '../components/modals.js?v=12';
 
 const TTLS = [[0, 'выкл'], [60, '1 мин'], [3600, '1 ч'], [86400, '1 день'], [604800, '1 нед']];
 
@@ -20,6 +20,12 @@ export function mount(root, ctx) {
 
   // ---------- левая колонка ----------
   const ghostInfo = h('div', { class: 'ghost-info' });
+  const ghostText = h('span', { class: 'grow' });
+  const refreshBtn = iconButton('refresh', 'Обновить сейчас', async () => {
+    refreshBtn.disabled = true;
+    try { await refreshNow(); } finally { refreshBtn.disabled = false; renderGhostUi(); }
+  });
+  ghostInfo.append(icon('ghost', 14), ghostText, refreshBtn);
   const archBtn = ibtn('🗄', 'Архив', () => { showArchived = !showArchived; archBtn.classList.toggle('on', showArchived); renderList(); });
   const newBtn = ibtn('✚', 'Новая группа или вступить по ссылке', e => contextMenu(e, [
     { icon: 'users', label: 'Создать группу', onclick: () => newGroupModal(id => go('/web/dialogs/' + id)) },
@@ -75,7 +81,7 @@ export function mount(root, ctx) {
 
   function renderGhostUi() {
     ghostInfo.classList.toggle('hidden', !settings.ghost);
-    ghostInfo.replaceChildren(icon('ghost', 13), document.createTextNode(settings.ghost ? ` Призрак: не в сети, без прочтения · обновление через ${nextPollIn()} с` : ''));
+    ghostText.textContent = settings.ghost ? `Призрак · обновление через ${nextPollIn()} с` : '';
   }
 
   // ---------- шапка ----------

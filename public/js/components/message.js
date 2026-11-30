@@ -1,10 +1,10 @@
-import { h, fmtTime } from '../utils.js?v=11';
-import { mediaUrl } from '../api.js?v=11';
-import { giftById } from '../gifts.js?v=11';
-import { go } from '../router2.js?v=11';
-import { avatar } from '../ui.js?v=11';
-import { icon } from '../icons.js?v=11';
-import { formatText } from '../format.js?v=11';
+import { h, fmtTime } from '../utils.js?v=12';
+import { mediaUrl } from '../api.js?v=12';
+import { giftById } from '../gifts.js?v=12';
+import { go } from '../router2.js?v=12';
+import { avatar } from '../ui.js?v=12';
+import { icon } from '../icons.js?v=12';
+import { formatText } from '../format.js?v=12';
 
 export const linkify = text => formatText(text);
 
@@ -52,7 +52,11 @@ function giftCard(m, X) {
     h('div', { class: 'gname' }, hidden ? 'Скрытый подарок' : (g?.name || m.giftId)),
     m.giftCaption ? h('div', { class: 'gcap' }, m.giftCaption) : null,
     sender,
-    h('div', { class: 'gmeta inline' }, icon('coin', 13), m.giftPrice, m.giftAnonymous ? ' · анонимно' : null, m.giftSold ? ' · продан' : null),
+    h('div', { class: 'gmeta inline' }, icon('coin', 17), h('b', {}, m.giftPrice)),
+    h('div', { class: 'gdate inline' }, icon('clock', 14), fmtTime(m.createdAt)),
+    (m.giftAnonymous || m.giftSold) ? h('div', { class: 'gtags' },
+      m.giftAnonymous ? h('span', { class: 'gtag' }, 'анонимно') : null,
+      m.giftSold ? h('span', { class: 'gtag' }, 'продан') : null) : null,
     acts.length ? h('div', { class: 'gacts' }, acts) : null);
 }
 
@@ -63,9 +67,11 @@ function pollEl(m, X) {
     h('div', { class: 'muted small' }, [p.anonymous ? 'анонимный' : 'открытый', p.multiple ? 'несколько ответов' : null, p.quiz ? 'викторина' : null, p.closed ? 'закрыт' : null].filter(Boolean).join(' · ')),
     ...p.options.map(o => {
       const pct = total ? Math.round(o.votes * 100 / total) : 0, on = my.includes(o.id);
-      const right = p.quiz && p.correctOptionId && my.length ? (o.id === p.correctOptionId ? ' ✔' : '') : '';
+      const right = !!(p.quiz && p.correctOptionId && my.length && o.id === p.correctOptionId);
       return h('button', { class: 'opt' + (on ? ' on' : ''), disabled: p.closed, onclick: () => X.acts.vote(m, o.id) },
-        h('span', { class: 'bar', style: `width:${pct}%` }), h('span', {}, (on ? '✓ ' : '') + o.text + right), h('span', {}, total ? pct + '%' : ''));
+        h('span', { class: 'bar', style: `width:${pct}%` }),
+        h('span', { class: 'inline' }, on ? icon('check', 14) : null, o.text, right ? icon('check', 14) : null),
+        h('span', {}, total ? pct + '%' : ''));
     }),
     h('div', { class: 'muted small' }, `Проголосовало: ${total}`));
 }
@@ -75,7 +81,9 @@ export function renderMessage(m, X) {
   const c = X.chat, mine = m.senderId === X.me.id;
   const q = m.replyTo || (m.replyToId && X.byId(m.replyToId));
   const react = Object.entries(m.reactions || {}).filter(([, u]) => u.length);
-  const ticks = mine && c.type === 'dm' ? (c.othersReadSeq >= m.seq ? ' ✓✓' : ' ✓') : '';
+  const ticks = mine && c.type === 'dm'
+    ? h('span', { class: 'tick', title: c.othersReadSeq >= m.seq ? 'Прочитано' : 'Отправлено' }, icon(c.othersReadSeq >= m.seq ? 'checks' : 'check', 14))
+    : null;
   const row = h('div', { class: 'row' + (mine ? ' mine' : ''), 'data-id': m.id },
     h('div', { class: 'bubble' },
       !mine && c.type !== 'dm' ? h('div', { class: 'sname' }, m.senderName) : null,
@@ -84,7 +92,7 @@ export function renderMessage(m, X) {
       m.giftId ? giftCard(m, X) : (m.body ? h('div', { class: 'text' }, ...formatText(m.body)) : null),
       m.poll ? pollEl(m, X) : null,
       react.length ? h('div', { class: 'reacts' }, react.map(([e, u]) => h('span', { class: 'react' + (u.includes(X.me.id) ? ' me' : ''), onclick: () => X.acts.react(m, e) }, e + ' ' + u.length))) : null,
-      h('div', { class: 'meta inline' }, fmtTime(m.createdAt) + (m.editedAt ? ' · изм.' : '') + ticks,
+      h('div', { class: 'meta inline' }, fmtTime(m.createdAt) + (m.editedAt ? ' · изм.' : ''), ticks,
         m.expiresAt ? icon('clock', 12) : null, m.viewOnce ? icon('eye', 12) : null)),
     h('button', { class: 'mbtn', title: 'Действия', onclick: e => X.acts.menu(e, m) }, icon('more', 18)));
   row.addEventListener('contextmenu', e => { e.preventDefault(); X.acts.menu(e, m); });

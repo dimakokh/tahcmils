@@ -60,8 +60,8 @@ h2{margin:0 0 12px;font-size:22px;letter-spacing:-.3px}h3{margin:24px 0 8px;font
 .row.mine .react{background:#ffffff26}
 .mbtn{position:absolute;top:2px;right:-30px;display:none;background:var(--surface);border:0;border-radius:8px;width:26px;height:26px;cursor:pointer;color:var(--text)}
 .row.mine .mbtn{right:auto;left:-30px}.row:hover .mbtn{display:block}
-.giftcard{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 18px 2px;min-width:160px;text-align:center}
-.gbig{font-size:64px;line-height:1.1}.gname{font-weight:600}.gcap{font-size:13px;opacity:.9}.gmeta{font-size:12px;opacity:.7}.gacts{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:6px}
+.giftcard{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 26px 10px;min-width:240px;text-align:center}
+.gbig{font-size:88px;line-height:1.05}.gname{font-weight:700;font-size:17px}.gcap{font-size:15px;opacity:.9}.gmeta{font-size:16px;font-weight:600}.gdate{font-size:12px;opacity:.75}.gtags{display:flex;gap:5px;justify-content:center;flex-wrap:wrap}.gtag{background:var(--surface2);border-radius:999px;padding:2px 8px;font-size:11px}.gacts{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:6px}
 .poll{display:flex;flex-direction:column;gap:6px;min-width:220px}.poll b{font-size:15px}
 .opt{position:relative;display:flex;justify-content:space-between;gap:10px;border:1px solid #8884;background:none;color:inherit;border-radius:10px;padding:6px 10px;cursor:pointer;text-align:left;overflow:hidden}
 .opt .bar{position:absolute;left:0;top:0;bottom:0;background:#8883;z-index:0}.opt span{position:relative;z-index:1}.opt.on{border-color:currentColor}
@@ -140,10 +140,12 @@ body{font-size:16px}
 
 /* Подарки: полный просмотр и кликабельный отправитель */
 .gift-list{display:flex;flex-direction:column;gap:10px}
-.gift-item{display:flex;align-items:center;gap:12px;background:var(--bg);border-radius:var(--radius-sm);padding:10px 12px;box-shadow:var(--shadow)}
-.gift-item .ge{font-size:30px;flex:none}
+.gift-item{display:flex;align-items:center;gap:16px;background:var(--bg);border-radius:var(--radius);padding:14px 16px;box-shadow:var(--shadow)}
+.gift-item .ge{font-size:42px;flex:none}
 .gift-item .gi-body{flex:1;min-width:0}
-.gift-item .gt{font-weight:600}
+.gift-item .gt{font-weight:700;font-size:16px}
+.gift-item .gprice{font-size:15px;font-weight:600}
+.gift-item .gdate{font-size:12px;color:var(--muted)}
 .gift-item .gs{font-size:13px;color:var(--muted)}
 .gift-sender{display:inline-flex;align-items:center;gap:6px;color:var(--accent);font-weight:600;cursor:pointer}
 .gift-sender:hover{text-decoration:underline}
@@ -155,6 +157,12 @@ body{font-size:16px}
 /* Мелкие иконки в подписях и строках */
 .ghost-info,.nowrite,.pinbar{display:flex;align-items:center;gap:6px}
 .nowrite{justify-content:center}
+.ghost-info .grow{font-size:11px}
+.ghost-info .ibtn{width:24px;height:24px;flex:none;background:none;border-radius:8px}
+.ghost-info .ibtn .ico{width:14px;height:14px}
+.ghost-info .ibtn:disabled{opacity:.45}
+.meta .tick{display:inline-flex;align-items:center;color:inherit}
+.meta .tick .ico{width:14px;height:14px}
 .ghost-info .ico,.nowrite .ico,.pinbar .ico{width:14px;height:14px}
 .bar-note .inline .ico{width:14px;height:14px}
 .meta .ico{width:12px;height:12px}
@@ -162,7 +170,7 @@ body{font-size:16px}
 .logo .ico{color:var(--accent)}
 .fav{display:inline-flex;vertical-align:-2px;color:#f5a623}
 .balance .ico{color:var(--accent)}
-.gp .ico,.gmeta .ico,.gs .ico{color:var(--accent)}
+.gp .ico,.gmeta .ico,.gs .ico,.gprice .ico{color:var(--accent)}
 
 /* Форматирование сообщений */
 .text a{color:var(--accent);text-decoration:underline}
