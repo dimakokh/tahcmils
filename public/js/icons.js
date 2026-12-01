@@ -61,7 +61,9 @@ export function icon(name, size = 20) {
   svg.setAttribute('stroke-linejoin', 'round');
   svg.setAttribute('aria-hidden', 'true');
   svg.classList.add('ico');
-  svg.innerHTML = P[name] || P.dots;
+  // В innerHTML попадает только markup из собственного allowlist-а констант.
+  const key = Object.hasOwn(P, String(name)) ? String(name) : 'dots';
+  svg.innerHTML = P[key];
   return svg;
 }
 

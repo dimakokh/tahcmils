@@ -1,12 +1,23 @@
+import { isUrlAttr, safeStyle, safeUrl } from './sanitize.js?v=42';
+
 export const $ = (s, r = document) => r.querySelector(s);
 
 export function h(tag, attrs = {}, ...kids) {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
-    if (k === 'class') e.className = v;
-    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    if (k === 'class') e.className = String(v ?? '');
+    else if (k === 'srcdoc') continue;
+    else if (k.startsWith('on')) { if (typeof v === 'function') e.addEventListener(k.slice(2), v); }
     else if (v === true) e.setAttribute(k, '');
-    else if (v !== false && v != null) e.setAttribute(k, v);
+    else if (v !== false && v != null) {
+      if (k === 'style') {
+        const css = safeStyle(v);
+        if (css) e.setAttribute(k, css);
+      } else if (isUrlAttr(k)) {
+        const url = safeUrl(v, { dataImage: k.toLowerCase() === 'src' && /^(img|video|audio|source)$/i.test(tag) });
+        if (url) e.setAttribute(k, url);
+      } else e.setAttribute(k, v);
+    }
   }
   if (/^(input|textarea|select)$/i.test(tag) && !['checkbox', 'file', 'hidden', 'radio'].includes(e.type)) {
     e.addEventListener('focus', () => {

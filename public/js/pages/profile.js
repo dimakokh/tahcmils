@@ -1,11 +1,12 @@
-import { api, auth, mediaUrl } from '../api.js?v=26';
-import { h, fmtTime, toast, copyText, put } from '../utils.js?v=26';
-import { avatar } from '../ui.js?v=40';
-import { giftById } from '../gifts.js?v=26';
-import { giftModal } from '../components/modals.js?v=26';
-import { go } from '../router2.js?v=26';
-import { icon } from '../icons.js?v=26';
-import { loadChats } from '../live.js?v=40';
+import { api, auth, mediaUrl } from '../api.js?v=42';
+import { h, fmtTime, toast, copyText, put } from '../utils.js?v=42';
+import { avatar } from '../ui.js?v=42';
+import { giftById } from '../gifts.js?v=42';
+import { giftModal } from '../components/modals.js?v=42';
+import { go } from '../router2.js?v=42';
+import { icon } from '../icons.js?v=42';
+import { loadChats } from '../live.js?v=42';
+import { cssUrl, safeColor } from '../sanitize.js?v=42';
 
 const senderCache = new Map();
 
@@ -35,8 +36,10 @@ export function mount(root, ctx) {
 
   function render(u, avatars, gifts, common, isContact) {
     const self = u.id === auth.data.user.id;
-    const banner = h('div', { class: 'banner', style: u.bannerColor ? `background-color:${u.bannerColor}` : '' });
-    if (u.bannerUrl) mediaUrl(u.bannerUrl).then(url => { banner.style.backgroundImage = `url(${url})`; }).catch(() => {});
+    const banner = h('div', { class: 'banner' });
+    const bannerColor = safeColor(u.bannerColor);
+    if (bannerColor) banner.style.backgroundColor = bannerColor;
+    if (u.bannerUrl) mediaUrl(u.bannerUrl).then(url => { if (url) banner.style.backgroundImage = cssUrl(url); }).catch(() => {});
     const status = u.online ? 'в сети' : (u.lastSeenHidden || !u.lastSeenAt ? 'был(а) недавно' : 'был(а) ' + fmtTime(u.lastSeenAt));
     const name = u.deleted ? 'Удалённый аккаунт' : u.displayName;
 

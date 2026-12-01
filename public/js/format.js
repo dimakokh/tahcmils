@@ -1,9 +1,10 @@
 // Лёгкое форматирование сообщений: без innerHTML, только DOM-узлы.
-import { h } from './utils.js?v=26';
-import { icon, iconButton } from './icons.js?v=26';
+import { h } from './utils.js?v=42';
+import { icon, iconButton } from './icons.js?v=42';
+import { safeUrl } from './sanitize.js?v=42';
 
 const FENCE = /```([a-zA-Z0-9_+#.-]*)\r?\n?([\s\S]*?)```/g;
-const INLINE = /(`[^`\n]+`)|(\|\|[\s\S]+?\|\|)|(\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\))|(https?:\/\/[^\s<]+)|(\/[A-Za-z][A-Za-z0-9_]*)|(\*\*[^*\n]+\*\*)|(\*[^*\n]+\*)|(_[^_\n]+_)|(~~[^~\n]+~~)/g;
+const INLINE = /(`[^`\n]+`)|(\|\|[\s\S]+?\|\|)|(\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\))|(https?:\/\/[^\s<]+)|(\/[A-Za-z][A-Za-z0-9_]*)|(\*\*[^*\n]+\*\*)|(\*[^*\n]+\*)|(?<![A-Za-z0-9_])(_[^_\n]+_)(?![A-Za-z0-9_])|(~~[^~\n]+~~)/g;
 
 function spoiler(text, onCommand) {
   let el;
@@ -16,22 +17,28 @@ function spoiler(text, onCommand) {
 }
 
 function inline(str, onCommand) {
-  const nodes = [];
+  const s = String(str ?? ''), nodes = [];
   let last = 0;
-  for (const m of String(str).matchAll(INLINE)) {
-    if (m.index > last) nodes.push(document.createTextNode(str.slice(last, m.index)));
+  for (const m of s.matchAll(INLINE)) {
+    if (m.index > last) nodes.push(document.createTextNode(s.slice(last, m.index)));
     const t = m[0];
     if (t[0] === '`') nodes.push(h('code', { class: 'ic' }, t.slice(1, -1)));
     else if (t.startsWith('||')) nodes.push(spoiler(t.slice(2, -2), onCommand));
-    else if (t.startsWith('[')) nodes.push(h('a', { href: m[5], target: '_blank', rel: 'noopener noreferrer' }, m[4]));
-    else if (/^https?:/i.test(t)) nodes.push(h('a', { href: t, target: '_blank', rel: 'noopener noreferrer' }, t));
-    else if (t[0] === '/') nodes.push(h('button', { class: 'cmd', title: 'Отправить команду ' + t, onclick: e => { e.stopPropagation(); onCommand?.(t); } }, t));
-    else if (t.startsWith('**')) nodes.push(h('b', {}, ...inline(t.slice(2, -2), onCommand)));
+    else if (t.startsWith('[')) {
+      const href = safeUrl(m[5]);
+      nodes.push(href ? h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, m[4]) : document.createTextNode(t));
+    } else if (/^https?:/i.test(t)) {
+      const href = safeUrl(t);
+      nodes.push(href ? h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, t) : document.createTextNode(t));
+    } else if (t[0] === '/') {
+      if (s[m.index - 1] === '<' && s[m.index + t.length] === '>') nodes.push(document.createTextNode(t));
+      else nodes.push(h('button', { class: 'cmd', title: 'Отправить команду ' + t, onclick: e => { e.stopPropagation(); onCommand?.(t); } }, t));
+    } else if (t.startsWith('**')) nodes.push(h('b', {}, ...inline(t.slice(2, -2), onCommand)));
     else if (t[0] === '*' || t[0] === '_') nodes.push(h('i', {}, ...inline(t.slice(1, -1), onCommand)));
     else nodes.push(h('del', {}, ...inline(t.slice(2, -2), onCommand)));
     last = m.index + t.length;
   }
-  if (last < str.length) nodes.push(document.createTextNode(str.slice(last)));
+  if (last < s.length) nodes.push(document.createTextNode(s.slice(last)));
   return nodes;
 }
 

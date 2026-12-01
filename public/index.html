@@ -9,16 +9,21 @@
   // GitHub Pages раздаёт проект с /tahcmils/, локально — из корня.
   (function () {
     var base = location.pathname.indexOf('/tahcmils') === 0 ? '/tahcmils/' : '/';
-    document.write('<base href="' + base + '">');
+    var el = document.createElement('base');
+    el.setAttribute('href', base);
+    document.head.appendChild(el);
     var r = sessionStorage.getItem('tm_redirect');
-    if (r) { sessionStorage.removeItem('tm_redirect'); history.replaceState(null, '', r); }
+    if (r) {
+      sessionStorage.removeItem('tm_redirect');
+      if (r.charAt(0) === '/' && r.charAt(1) !== '/') history.replaceState(null, '', r);
+    }
   })();
 </script>
-<link rel="stylesheet" href="css/style.css?v=40">
+<link rel="stylesheet" href="css/style.css?v=42">
 </head>
 <body>
 <div id="app"></div>
 <div id="toast"></div>
-<script type="module" src="js/app.js?v=40"></script>
+<script type="module" src="js/app.js?v=42"></script>
 </body>
 </html>
