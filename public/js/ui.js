@@ -45,31 +45,26 @@ export function contextMenu(e, items) {
       it.icon ? h('span', { class: 'inline' }, icon(it.icon, 18), it.label) : it.label));
   }
   document.body.append(menu);
-  // zoom на <html> масштабирует getBoundingClientRect, а style.left считается в CSS-пикселях,
-  // поэтому все прямоугольники переводим в одно (немасштабированное) пространство.
+  // zoom на <html> масштабирует и getBoundingClientRect, и координаты мыши,
+  // поэтому переводим всё в систему координат style.left/top (до масштабирования).
   const z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+  const vw = innerWidth / z, vh = innerHeight / z;
   const unzoom = r => r && ({ left: r.left / z, top: r.top / z, right: r.right / z, bottom: r.bottom / z });
   const anchor = unzoom(e.currentTarget?.getBoundingClientRect?.());
   const fromButton = e.type !== 'contextmenu' && !!anchor;
-  // ПКМ позиционируется в координатах окна, а не относительно ленты,
-  // иначе меню уезжает от курсора к левому краю панели сообщений.
   const box = fromButton ? (e.currentTarget?.closest?.('.msgs, .thread, .dlg, .view') || document.documentElement) : document.documentElement;
-  const cr = box === document.documentElement
-    ? { left: 0, top: 0, right: innerWidth, bottom: innerHeight }
-    : (unzoom(box.getBoundingClientRect?.()) || { left: 0, top: 0, right: innerWidth, bottom: innerHeight });
-  const pad = 4, gap = 0, mw = menu.offsetWidth, mh = menu.offsetHeight;
-  let x = fromButton ? anchor.left : (e.clientX ?? anchor?.left ?? pad);
-  let y = fromButton ? anchor.bottom + gap : (e.clientY ?? anchor?.bottom ?? pad);
-  // ПКМ: меню остаётся прямо под курсором; если внизу мало места — сдвигаем к краю,
-  // а не перепрыгиваем наверх всей строки. Для кнопки «⋯» оставляем разворот над ней.
+  const viewport = { left: 0, top: 0, right: vw, bottom: vh };
+  const cr = box === document.documentElement ? viewport : (unzoom(box.getBoundingClientRect?.()) || viewport);
+  const pad = 4 / z, gap = 0, mw = menu.offsetWidth, mh = menu.offsetHeight;
+  let x = fromButton ? anchor.left : (e.clientX != null ? e.clientX / z : anchor?.left ?? pad);
+  let y = fromButton ? anchor.bottom + gap : (e.clientY != null ? e.clientY / z : anchor?.bottom ?? pad);
   if (y + mh > cr.bottom - pad) y = fromButton && anchor ? anchor.top - mh : cr.bottom - mh - pad;
-  // Сдвигаем ровно настолько, насколько меню выходит за край, а не к правому краю кнопки
   if (x + mw > cr.right - pad) x -= x + mw - (cr.right - pad);
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, Math.max(lo, hi)));
   x = clamp(x, cr.left + pad, cr.right - mw - pad);
   y = clamp(y, cr.top + pad, cr.bottom - mh - pad);
-  x = clamp(x, pad, innerWidth - mw - pad);
-  y = clamp(y, pad, innerHeight - mh - pad);
+  x = clamp(x, pad, vw - mw - pad);
+  y = clamp(y, pad, vh - mh - pad);
   menu.style.left = x + 'px'; menu.style.top = y + 'px';
   setTimeout(() => document.addEventListener('pointerdown', off, true));
   return close;

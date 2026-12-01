@@ -1,6 +1,6 @@
 import { api, auth, mediaUrl } from '../api.js?v=26';
 import { h, toast, copyText, put } from '../utils.js?v=26';
-import { avatar, askText } from '../ui.js?v=38';
+import { avatar, askText } from '../ui.js?v=39';
 import { state } from '../state.js?v=26';
 import { bus } from '../utils.js?v=26';
 import { go } from '../router2.js?v=26';

@@ -1,15 +1,15 @@
 import { api, auth } from '../api.js?v=26';
 import { h, fmtTime, fmtDay, uid, bus, toast, copyText } from '../utils.js?v=26';
 import { state, getMsgs, upsert, removeMsg, chatTitle, isSaved } from '../state.js?v=26';
-import { loadChats, syncChat, loadCachedChat, forgetChatCache, markRead, sendTyping, isGhost, nextPollIn, refreshNow } from '../live.js?v=38';
-import { settings, saveSettings } from '../settings.js?v=38';
+import { loadChats, syncChat, loadCachedChat, forgetChatCache, markRead, sendTyping, isGhost, nextPollIn, refreshNow } from '../live.js?v=39';
+import { settings, saveSettings } from '../settings.js?v=39';
 import { markLocal, localUnread, isLocalRead } from '../localread.js?v=26';
 import { go, url } from '../router2.js?v=26';
 import { icon, iconButton } from '../icons.js?v=26';
-import { avatar, contextMenu, confirmBox, modal, ibtn } from '../ui.js?v=38';
-import { renderMessage } from '../components/message.js?v=38';
+import { avatar, contextMenu, confirmBox, modal, ibtn } from '../ui.js?v=39';
+import { renderMessage } from '../components/message.js?v=39';
 import { giftModal, pollModal, scheduleModal, scheduledModal, searchModal, pinsModal, groupInfo, newGroupModal, joinByLink } from '../components/modals.js?v=26';
-import { listArchived, deleteArchived, clearArchived, clearSpyCache, archiveClearedChat, spyMediaUrl, archiveDeleted, rememberMessage } from '../spy.js?v=38';
+import { listArchived, deleteArchived, clearArchived, clearSpyCache, archiveClearedChat, spyMediaUrl, archiveDeleted, rememberMessage } from '../spy.js?v=39';
 
 const TTLS = [[0, 'выкл'], [60, '1 мин'], [3600, '1 ч'], [86400, '1 день'], [604800, '1 нед']];
 const clockTime = iso => new Date(iso).toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' });

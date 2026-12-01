@@ -1,8 +1,8 @@
 import { api, auth, logout } from '../api.js?v=26';
-import { CONFIG } from '../config.js?v=38';
-import { settings, saveSettings } from '../settings.js?v=38';
+import { CONFIG } from '../config.js?v=39';
+import { settings, saveSettings } from '../settings.js?v=39';
 import { h, fmtTime, toast } from '../utils.js?v=26';
-import { avatar, modal } from '../ui.js?v=38';
+import { avatar, modal } from '../ui.js?v=39';
 import { icon } from '../icons.js?v=26';
 
 const WHO = [['everybody', 'Все'], ['contacts', 'Контакты'], ['nobody', 'Никто']];
