@@ -7,8 +7,8 @@ import { api, auth, logout, ensureFreshToken } from './api.js?v=26';
 import { settings } from './settings.js?v=26';
 import { state, upsert, removeMsg, setTyping } from './state.js?v=26';
 import { bus } from './utils.js?v=26';
-import { archiveDeleted, archiveDeletedById, archiveClearedChat, archiveMissingFromSync, rememberMessage } from './spy.js?v=30';
-import { readChat, writeChat, clearChat, clearAll } from './chatcache.js?v=30';
+import { archiveDeleted, archiveDeletedById, archiveClearedChat, archiveMissingFromSync, rememberMessage, ignoredIds } from './spy.js?v=31';
+import { readChat, writeChat, clearChat, clearAll } from './chatcache.js?v=31';
 
 let ws = null, pollTimer = null, retryTimer = null, retry = 0, running = false, lastTick = 0;
 const spySyncedAt = new Map();
@@ -27,13 +27,16 @@ export async function loadChats() {
   // Готовый список из /chats: если сервер отдал сообщения чата, сразу в кэш.
   for (const c of r.chats) {
     const msgs = Array.isArray(c.messages) ? c.messages : Array.isArray(c.lastMessages) ? c.lastMessages : null;
-    if (msgs?.length) writeChat(accountId(), c.id, msgs.filter(m => !m.deletedAt)).catch(() => {});
+    if (!msgs?.length) continue;
+    const ignored = settings.spy ? await ignoredIds(c.id) : new Set();
+    writeChat(accountId(), c.id, msgs.filter(m => !m.deletedAt && !ignored.has(m.id))).catch(() => {});
   }
   if (settings.spy) syncSpyTails();
 }
 
 export async function loadCachedChat(chatId) {
-  const messages = (await readChat(accountId(), chatId)).filter(m => !m.deletedAt);
+  const ignored = settings.spy ? await ignoredIds(chatId) : new Set();
+  const messages = (await readChat(accountId(), chatId)).filter(m => !m.deletedAt && !ignored.has(m.id));
   messages.forEach(m => upsert(chatId, m));
   return messages;
 }
@@ -76,22 +79,27 @@ function syncSpyTails() {
 // Последние сообщения чата (подхватывает и новые, и правки, и надгробия)
 export async function syncChat(chatId, { cacheOnly = false } = {}) {
   const r = await api('GET', `/chats/${chatId}/messages?limit=50`);
+  const ignored = settings.spy ? await ignoredIds(chatId) : new Set();
   if (settings.spy) {
     for (const m of r.messages) {
+      if (ignored.has(m.id)) continue;
       if (m.deletedAt) await archiveDeleted(chatId, m, { deletedAt: m.deletedAt, source: 'sync' }).catch(e => console.warn('spy archive', e));
       else await rememberMessage(chatId, m, 'sync', { saveMedia: true }).catch(e => console.warn('spy cache', e));
     }
     await archiveMissingFromSync(chatId, r.messages).catch(e => console.warn('spy sync diff', e));
   }
-  // Надгробия сервера не содержат текста — в кэш переписки их не пишем.
-  const cacheable = r.messages.filter(m => !m.deletedAt);
+  // Надгробия и игнорируемые сообщения не пишем ни в кэш переписки, ни в ленту.
+  const cacheable = r.messages.filter(m => !m.deletedAt && !ignored.has(m.id));
   if (cacheOnly) {
     // Не затираем кэш открытого чата и не дёргаем его рендер.
     if (state.current !== chatId) state.msgs.set(chatId, [...cacheable].sort((a, b) => a.seq - b.seq));
     await writeChat(accountId(), chatId, cacheable);
     return;
   }
-  r.messages.forEach(m => upsert(chatId, m));
+  for (const m of r.messages) {
+    if (ignored.has(m.id)) removeMsg(chatId, m.id);
+    else upsert(chatId, m);
+  }
   await writeChat(accountId(), chatId, cacheable);
   bus.emit('messages', chatId);
 }

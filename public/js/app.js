@@ -6,7 +6,7 @@ import { state } from './state.js?v=26';
 import { settings, saveSettings, applyTheme } from './settings.js?v=26';
 import * as live from './live.js?v=26';
 import * as login from './pages/login.js?v=26';
-import * as dialogs from './pages/dialogs.js?v=30';
+import * as dialogs from './pages/dialogs.js?v=31';
 import * as profile from './pages/profile.js?v=26';
 import * as me from './pages/me.js?v=26';
 import * as search from './pages/search.js?v=26';
@@ -32,11 +32,11 @@ function ensureShell() {
   if (shell) return;
   coinEl = h('a', { href: url('/web/me'), 'data-link': true, class: 'coin', title: 'Баланс' }, icon('coin', 22), h('small', {}, state.coins));
   ghostBtn = iconButton('ghost', 'Режим призрака', () => saveSettings({ ghost: !settings.ghost }), 'ghost');
-  spyBtn = iconButton('spyTrash', 'ЛКМ: архив удалённых сообщений · ПКМ: включить или выключить Шпиона', () => bus.emit('spy:open-archive'));
+  spyBtn = iconButton('spyTrash', 'ЛКМ: включить или выключить Шпиона · ПКМ: архив удалённых сообщений', () => saveSettings({ spy: !settings.spy }));
   spyBtn.classList.add('spy-trash');
   spyBtn.addEventListener('contextmenu', e => {
     e.preventDefault();
-    saveSettings({ spy: !settings.spy });
+    bus.emit('spy:open-archive');
   });
   view = h('main', { class: 'view' });
   shell = h('div', { class: 'shell' },

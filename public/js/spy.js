@@ -9,13 +9,15 @@ import { state, chatTitle } from './state.js?v=26';
 const DB = 'tahcmils-spy';
 const DELETED_STORE = 'deleted';
 const CACHE_STORE = 'messages';
+const IGNORED_STORE = 'ignored';
+const DB_VERSION = 3;
 const MAX_MEDIA_BYTES = 20 * 1024 * 1024;
 const MAX_ARCHIVE_MEDIA_BYTES = 150 * 1024 * 1024;
 let dbPromise;
 
 function db() {
   if (!dbPromise) dbPromise = new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB, 2);
+    const req = indexedDB.open(DB, DB_VERSION);
     let migrating = false;
     req.onupgradeneeded = () => {
       migrating = true;
@@ -28,6 +30,11 @@ function db() {
       }
       if (!d.objectStoreNames.contains(CACHE_STORE)) {
         const store = d.createObjectStore(CACHE_STORE, { keyPath: 'key' });
+        store.createIndex('account', 'account');
+        store.createIndex('chatId', 'chatId');
+      }
+      if (!d.objectStoreNames.contains(IGNORED_STORE)) {
+        const store = d.createObjectStore(IGNORED_STORE, { keyPath: 'key' });
         store.createIndex('account', 'account');
         store.createIndex('chatId', 'chatId');
       }
@@ -83,6 +90,50 @@ async function mutateRow(storeName, key, update) {
   });
 }
 
+// Сообщения, которые пользователь удалил из архива/чата вручную.
+// Синхронизация с сервером их больше не возвращает ни в архив, ни в ленту.
+const ignoredMemo = new Map();            // `${ account }:${ chatId }` -> Set(messageId)
+const memoKey = chatId => `${accountId()}:${chatId}`;
+const rememberIgnored = (chatId, ids) => {
+  const set = ignoredMemo.get(memoKey(chatId));
+  if (set) (Array.isArray(ids) ? ids : [ids]).forEach(id => set.add(id));
+};
+
+export async function ignoredIds(chatId) {
+  const mk = memoKey(chatId);
+  if (ignoredMemo.has(mk)) return ignoredMemo.get(mk);
+  try {
+    const d = await db();
+    const tx = d.transaction(IGNORED_STORE, 'readonly');
+    const rows = await request(tx, tx.objectStore(IGNORED_STORE).index('chatId').getAll(chatId));
+    const set = new Set(rows.filter(row => row.account === accountId()).map(row => row.messageId));
+    ignoredMemo.set(mk, set);
+    return set;
+  } catch (e) { console.warn('spy ignoredIds', e); return new Set(); }
+}
+
+async function isIgnored(chatId, messageId) {
+  if (!chatId || !messageId) return false;
+  return (await ignoredIds(chatId)).has(messageId);
+}
+
+async function addIgnored(chatId, messageIds) {
+  const ids = (Array.isArray(messageIds) ? messageIds : [messageIds]).filter(Boolean);
+  if (!chatId || !ids.length) return;
+  const d = await db();
+  await new Promise((resolve, reject) => {
+    const tx = d.transaction(IGNORED_STORE, 'readwrite');
+    const store = tx.objectStore(IGNORED_STORE);
+    ids.forEach(messageId => store.put({
+      key: keyFor(chatId, messageId), account: accountId(), chatId, messageId,
+      ignoredAt: new Date().toISOString()
+    }));
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error || new Error('Не удалось запомнить игнорируемые сообщения'));
+  });
+  rememberIgnored(chatId, ids);
+}
+
 async function preserveMedia(attachments) {
   let reservedBytes = 0;
   const saved = [];
@@ -125,6 +176,7 @@ async function hasMediaBudget(incomingBytes) {
 
 export async function rememberMessage(chatId, message, source = 'sync', { saveMedia = false } = {}) {
   if (!settings.spy || !chatId || !message?.id || message.deletedAt) return false;
+  if (await isIgnored(chatId, message.id)) return false;
   const key = keyFor(chatId, message.id);
   const d = await db();
   const tx = d.transaction(CACHE_STORE, 'readonly');
@@ -136,7 +188,7 @@ export async function rememberMessage(chatId, message, source = 'sync', { saveMe
       ? message.attachments.map((a, i) => ({ ...stored.attachments?.[i], ...a,
         ...(stored.attachments?.[i]?.spyBlob ? { spyBlob: stored.attachments[i].spyBlob, spyMediaSavedAt: stored.attachments[i].spyMediaSavedAt } : {}) }))
       : (stored.attachments || []);
-    const merged = { ...stored, ...message, attachments };
+    const merged = { ...mergeSnapshot(stored, message), attachments };
     if (merged.body === stored.body && merged.editedAt === stored.editedAt && !saveMedia && attachments === stored.attachments) return false;
     if (saveMedia) attachments = await preserveMissingMedia(attachments);
     await mutateRow(CACHE_STORE, existing.key, latest => latest && ({ ...latest,
@@ -153,7 +205,7 @@ export async function rememberMessage(chatId, message, source = 'sync', { saveMe
       spyMediaSavedAt: existing.message.attachments[i].spyMediaSavedAt
     } : {})
   }));
-  const merged = existing?.message ? { ...existing.message, ...message, attachments: mergedAttachments } : message;
+  const merged = existing?.message ? { ...mergeSnapshot(existing.message, message), attachments: mergedAttachments } : message;
   const row = {
     key, account: accountId(), chatId, messageId: message.id,
     message: { ...merged, attachments: mergedAttachments },
@@ -190,6 +242,7 @@ function mergeSnapshot(saved, incoming) {
 
 export async function archiveDeleted(chatId, message, { deletedAt = new Date().toISOString(), source = 'event' } = {}) {
   if (!settings.spy || !chatId || !message?.id) return false;
+  if (await isIgnored(chatId, message.id)) return false;
   const key = keyFor(chatId, message.id);
   const d = await db();
   const rx = d.transaction(CACHE_STORE, 'readonly');
@@ -201,7 +254,9 @@ export async function archiveDeleted(chatId, message, { deletedAt = new Date().t
   const baseAttachments = incomingAttachments.length ? incomingAttachments : oldAttachments;
   const attachments = baseAttachments.map((item, i) => ({ ...oldAttachments[i], ...item,
     ...(oldAttachments[i]?.spyBlob ? { spyBlob: oldAttachments[i].spyBlob, spyMediaSavedAt: oldAttachments[i].spyMediaSavedAt } : {}) }));
-  const saved = existing?.message || cached?.message || {};
+  // Объединяем оба снимка: непустой текст из кэша не должен теряться
+  // из-за того, что в архиве уже есть пустая запись (и наоборот).
+  const saved = mergeSnapshot(cached?.message || {}, existing?.message || {});
   const snapshot = { ...mergeSnapshot(saved, message), attachments };
   const title = chatTitle(state.chats.find(c => c.id === chatId) || { type: 'group', title: chatId });
   await mutateRow(DELETED_STORE, key, latest => ({
@@ -228,6 +283,7 @@ export async function archiveDeleted(chatId, message, { deletedAt = new Date().t
 
 export async function archiveDeletedById(chatId, messageId, message = null, options = {}) {
   if (!settings.spy || !chatId || !messageId) return false;
+  if (await isIgnored(chatId, messageId)) return false;
   if (message?.id) return archiveDeleted(chatId, message, options);
   const key = keyFor(chatId, messageId);
   const title = chatTitle(state.chats.find(c => c.id === chatId) || { type: 'group', title: chatId });
@@ -247,10 +303,11 @@ export async function archiveDeletedById(chatId, messageId, message = null, opti
 
 export async function archiveClearedChat(chatId) {
   if (!settings.spy || !chatId) return 0;
+  const ignored = await ignoredIds(chatId);
   const d = await db();
   const readTx = d.transaction(CACHE_STORE, 'readonly');
   const rows = await request(readTx, readTx.objectStore(CACHE_STORE).index('account').getAll(accountId()));
-  const targets = rows.filter(row => row.account === accountId() && row.chatId === chatId && !row.deletedAt && row.message);
+  const targets = rows.filter(row => row.account === accountId() && row.chatId === chatId && !row.deletedAt && row.message && !ignored.has(row.messageId));
   if (!targets.length) return 0;
   const deletedAt = new Date().toISOString();
   for (const row of targets) await archiveDeleted(chatId, row.message, { deletedAt, source: 'chat-cleared' });
@@ -258,10 +315,12 @@ export async function archiveClearedChat(chatId) {
 }
 
 export async function listArchived(chatId = null) {
+  const ignored = chatId ? await ignoredIds(chatId) : new Set();
   const d = await db();
   const tx = d.transaction(DELETED_STORE, 'readonly');
   const rows = await request(tx, tx.objectStore(DELETED_STORE).index('account').getAll(accountId()));
-  return rows.filter(row => row.deletedAt && (!chatId || row.chatId === chatId)).sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
+  return rows.filter(row => row.deletedAt && (!chatId || row.chatId === chatId) && !ignored.has(row.messageId))
+    .sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
 }
 
 export async function archiveMissingFromSync(chatId, messages) {
@@ -270,11 +329,12 @@ export async function archiveMissingFromSync(chatId, messages) {
   if (!seqs.length) return 0;
   const firstSeq = Math.min(...seqs), lastSeq = Math.max(...seqs);
   const present = new Set(messages.map(m => m.id));
+  const ignored = await ignoredIds(chatId);
   const d = await db();
   const tx = d.transaction(CACHE_STORE, 'readonly');
   const rows = await request(tx, tx.objectStore(CACHE_STORE).index('account').getAll(accountId()));
   const missing = rows.filter(row => row.account === accountId() && row.chatId === chatId && !row.deletedAt && row.message &&
-    Number(row.message.seq) >= firstSeq && Number(row.message.seq) <= lastSeq && !present.has(row.messageId));
+    Number(row.message.seq) >= firstSeq && Number(row.message.seq) <= lastSeq && !present.has(row.messageId) && !ignored.has(row.messageId));
   for (const row of missing) {
     await archiveDeleted(chatId, row.message, { source: 'sync-missing' });
   }
@@ -283,20 +343,45 @@ export async function archiveMissingFromSync(chatId, messages) {
 
 export async function deleteArchived(key) {
   const d = await db();
-  const tx = d.transaction(DELETED_STORE, 'readwrite');
-  await request(tx, tx.objectStore(DELETED_STORE).delete(key));
+  let row;
+  await new Promise((resolve, reject) => {
+    const tx = d.transaction([DELETED_STORE, IGNORED_STORE], 'readwrite');
+    const store = tx.objectStore(DELETED_STORE);
+    const q = store.get(key);
+    q.onsuccess = () => {
+      row = q.result;
+      if (row?.chatId && row?.messageId) tx.objectStore(IGNORED_STORE).put({
+        key: keyFor(row.chatId, row.messageId), account: accountId(),
+        chatId: row.chatId, messageId: row.messageId, ignoredAt: new Date().toISOString()
+      });
+      store.delete(key);
+    };
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error || new Error('Не удалось удалить запись архива'));
+  });
+  if (row?.chatId && row?.messageId) rememberIgnored(row.chatId, row.messageId);
   bus.emit('spy');
 }
 
 export async function clearArchived(chatId = null) {
   const d = await db();
   await new Promise((resolve, reject) => {
-    const tx = d.transaction(DELETED_STORE, 'readwrite');
+    const tx = d.transaction([DELETED_STORE, IGNORED_STORE], 'readwrite');
     const store = tx.objectStore(DELETED_STORE);
+    const ignored = tx.objectStore(IGNORED_STORE);
     const q = store.index('account').getAll(accountId());
     q.onsuccess = () => {
       const rows = q.result.filter(row => row.account === accountId() && (!chatId || row.chatId === chatId));
-      rows.forEach(row => store.delete(row.key));
+      rows.forEach(row => {
+        if (row.chatId && row.messageId) {
+          ignored.put({
+            key: keyFor(row.chatId, row.messageId), account: accountId(),
+            chatId: row.chatId, messageId: row.messageId, ignoredAt: new Date().toISOString()
+          });
+          rememberIgnored(row.chatId, row.messageId);
+        }
+        store.delete(row.key);
+      });
     };
     tx.oncomplete = resolve;
     tx.onerror = () => reject(tx.error || new Error('Не удалось очистить архив'));

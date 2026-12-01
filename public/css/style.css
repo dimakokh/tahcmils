@@ -52,9 +52,6 @@ h2{margin:0 0 12px;font-size:22px;letter-spacing:-.3px}h3{margin:24px 0 8px;font
 .rail .spy-trash{color:var(--text);filter:grayscale(1);opacity:.8}
 .rail .spy-trash.on{filter:none;color:#fff;background:var(--accent)}
 .rail .spy-trash.on:hover{background:var(--accent)}
-@keyframes syncPulse{0%,100%{color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}50%{color:var(--spy-accent-ink);background:color-mix(in srgb,var(--accent) 24%,transparent)}}
-html.syncing .rail .nav-dialogs{animation:syncPulse 1.4s ease-in-out infinite}
-html.syncing .rail .nav-dialogs .ico{color:inherit}
 html.syncing .dlist-head b{color:var(--accent);animation:syncPulseText 1.4s ease-in-out infinite}
 @keyframes syncPulseText{0%,100%{color:var(--accent)}50%{color:var(--spy-accent-ink)}}
 .hinfo{display:flex;align-items:center;gap:12px;cursor:pointer;flex:1;min-width:0}.ht{font-weight:600}.hs{color:var(--muted);font-size:12px}
