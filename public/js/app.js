@@ -6,7 +6,7 @@ import { state } from './state.js?v=26';
 import { settings, saveSettings, applyTheme } from './settings.js?v=26';
 import * as live from './live.js?v=26';
 import * as login from './pages/login.js?v=26';
-import * as dialogs from './pages/dialogs.js?v=27';
+import * as dialogs from './pages/dialogs.js?v=29';
 import * as profile from './pages/profile.js?v=26';
 import * as me from './pages/me.js?v=26';
 import * as search from './pages/search.js?v=26';
@@ -41,7 +41,7 @@ function ensureShell() {
   view = h('main', { class: 'view' });
   shell = h('div', { class: 'shell' },
     h('nav', { class: 'rail' }, ...NAV.map(([href, ic, t]) => {
-      const a = h('a', { href: url(href), 'data-link': true, 'data-nav': true, class: 'ibtn', title: t, 'aria-label': t });
+      const a = h('a', { href: url(href), 'data-link': true, 'data-nav': true, class: 'ibtn' + (href === '/web/dialogs' ? ' nav-dialogs' : ''), title: t, 'aria-label': t });
       a.append(icon(ic, 24));
       return a;
     }), h('span', { class: 'grow' }), ghostBtn, spyBtn, coinEl),

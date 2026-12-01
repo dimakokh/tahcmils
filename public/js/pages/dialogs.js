@@ -1,7 +1,7 @@
 import { api, auth } from '../api.js?v=26';
 import { h, fmtTime, fmtDay, uid, bus, toast, copyText } from '../utils.js?v=26';
 import { state, getMsgs, upsert, removeMsg, chatTitle, isSaved } from '../state.js?v=26';
-import { loadChats, syncChat, markRead, sendTyping, isGhost, nextPollIn, refreshNow } from '../live.js?v=26';
+import { loadChats, syncChat, loadCachedChat, forgetChatCache, markRead, sendTyping, isGhost, nextPollIn, refreshNow } from '../live.js?v=26';
 import { settings, saveSettings } from '../settings.js?v=26';
 import { markLocal, localUnread } from '../localread.js?v=26';
 import { go, url } from '../router2.js?v=26';
@@ -9,7 +9,7 @@ import { icon, iconButton } from '../icons.js?v=26';
 import { avatar, contextMenu, confirmBox, modal, ibtn } from '../ui.js?v=26';
 import { renderMessage } from '../components/message.js?v=26';
 import { giftModal, pollModal, scheduleModal, scheduledModal, searchModal, pinsModal, groupInfo, newGroupModal, joinByLink } from '../components/modals.js?v=26';
-import { listArchived, deleteArchived, clearArchived, clearSpyCache, archiveClearedChat, spyMediaUrl, archiveDeleted, rememberMessage } from '../spy.js?v=26';
+import { listArchived, deleteArchived, clearArchived, clearSpyCache, archiveClearedChat, spyMediaUrl, archiveDeleted, rememberMessage } from '../spy.js?v=29';
 
 const TTLS = [[0, 'выкл'], [60, '1 мин'], [3600, '1 ч'], [86400, '1 день'], [604800, '1 нед']];
 
@@ -19,6 +19,7 @@ export function mount(root, ctx) {
   let filter = '', showArchived = false, replyTo = null, editing = null, lastTyping = 0;
   const readSent = {}, opts = { silent: false, ttl: 0 };
   let spyRecords = [], spyRecordsChat = null, spyMediaUrls = new WeakMap();
+  let chatReady = false;
   const chat = () => state.chats.find(c => c.id === state.current);
 
   // ---------- левая колонка ----------
@@ -37,7 +38,13 @@ export function mount(root, ctx) {
     { icon: 'link', label: 'Вступить по ссылке или коду', onclick: () => joinByLink(id => go('/web/dialogs/' + id)) }]));
   const search = h('input', { class: 'search', placeholder: 'Поиск', oninput: e => { filter = e.target.value.toLowerCase(); renderList(); } });
   const items = h('div', { class: 'items' });
-  const dlist = h('aside', { class: 'dlist' }, h('div', { class: 'dlist-head' }, h('b', { class: 'grow' }, 'Диалоги'), archBtn, newBtn), ghostInfo, search, items);
+  const dlistTitle = h('b', { class: 'grow' }, 'Синхронизация…');
+  const dlist = h('aside', { class: 'dlist' }, h('div', { class: 'dlist-head' }, dlistTitle, archBtn, newBtn), ghostInfo, search, items);
+  let syncing = 0;
+  const renderSyncing = () => {
+    document.documentElement.classList.toggle('syncing', syncing > 0);
+    dlistTitle.textContent = syncing > 0 ? 'Синхронизация…' : 'Диалоги';
+  };
 
   // ---------- правая колонка ----------
   const head = h('div', { class: 'thead' });
@@ -223,7 +230,7 @@ export function mount(root, ctx) {
           if (settings.spy) for (const m of getMsgs(c.id)) await rememberMessage(c.id, m, 'before-clear', { saveMedia: true });
           await api('POST', `/chats/${c.id}/clear`, { forEveryone: false });
           if (settings.spy) await archiveClearedChat(c.id);
-          state.msgs.delete(c.id); renderMsgs(true); loadChats();
+          state.msgs.delete(c.id); forgetChatCache(c.id); chatReady = true; renderMsgs(true); loadChats();
         } catch (er) { toast(er.message); }
       } },
       c.type !== 'dm' ? { label: 'Выйти', danger: true, onclick: async () => {
@@ -256,6 +263,7 @@ export function mount(root, ctx) {
 
   function renderMsgs(forceBottom = false) {
     const c = chat(); if (!c) return;
+    if (!chatReady) { msgsEl.replaceChildren(h('div', { class: 'sys' }, 'Загрузка переписки…')); return; }
     const near = forceBottom || msgsEl.scrollHeight - msgsEl.scrollTop - msgsEl.clientHeight < 140;
     const arr = getMsgs(c.id);
     const X = { chat: c, me, byId: id => arr.find(x => x.id === id), acts };
@@ -443,16 +451,23 @@ export function mount(root, ctx) {
   async function open(id) {
     state.current = id || null; editing = null; replyTo = null; renderNote();
     renderList(); renderHead();
-    if (!id) return;
+    if (!id) { chatReady = true; renderMsgs(); return; }
+    chatReady = false;
+    msgsEl.replaceChildren(h('div', { class: 'sys' }, 'Загрузка переписки…'));
     if (settings.spy) loadSpyRecords(id);
     else { spyRecords = []; spyRecordsChat = id; }
+    await loadCachedChat(id);
+    if (state.current !== id) return;
+    chatReady = true;
     renderMsgs(true);
-    try { await syncChat(id); renderMsgs(true); }
+    syncing++; renderSyncing();
+    try { await syncChat(id); if (state.current === id) renderMsgs(true); }
     catch (e) {
       console.error('open dialog', id, e);
       if (state.current === id && !getMsgs(id).length) msgsEl.replaceChildren(h('div', { class: 'sys' }, `Не удалось загрузить: ${e.code || e.status || ''} ${e.message}`));
       toast(e.message);
     }
+    finally { syncing--; renderSyncing(); }
   }
 
   offs.push(bus.on('chats', () => { renderList(); renderHead(); }));
@@ -470,8 +485,11 @@ export function mount(root, ctx) {
   const onVis = () => { if (!document.hidden) renderMsgs(); };
   document.addEventListener('visibilitychange', onVis);
 
-  renderGhostUi(); renderList();
-  (state.chats.length ? Promise.resolve() : loadChats().catch(e => toast(e.message))).then(() => open(ctx.params.id));
+  renderGhostUi(); renderList(); renderSyncing();
+  const boot = state.chats.length
+    ? Promise.resolve()
+    : (syncing++, renderSyncing(), loadChats().catch(e => toast(e.message)).finally(() => { syncing--; renderSyncing(); }));
+  boot.then(() => open(ctx.params.id));
 
   return {
     update(c) { open(c.params.id); },

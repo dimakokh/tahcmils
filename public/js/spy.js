@@ -1,4 +1,5 @@
 // Локальный архив удалённых сообщений. Записи остаются только в этом браузере.
+// Удалённые сообщения хранятся в отдельном store и НЕ очищаются автоматически.
 import { auth } from './api.js?v=26';
 import { CONFIG } from './config.js?v=26';
 import { settings } from './settings.js?v=26';
@@ -6,25 +7,48 @@ import { bus } from './utils.js?v=26';
 import { state, chatTitle } from './state.js?v=26';
 
 const DB = 'tahcmils-spy';
-const STORE = 'deleted';
+const DELETED_STORE = 'deleted';
+const CACHE_STORE = 'messages';
 const MAX_MEDIA_BYTES = 20 * 1024 * 1024;
 const MAX_ARCHIVE_MEDIA_BYTES = 150 * 1024 * 1024;
-const MAX_CACHED_RECORDS = 1000;
 let dbPromise;
 
 function db() {
   if (!dbPromise) dbPromise = new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB, 1);
+    const req = indexedDB.open(DB, 2);
+    let migrating = false;
     req.onupgradeneeded = () => {
+      migrating = true;
       const d = req.result;
-      if (!d.objectStoreNames.contains(STORE)) {
-        const store = d.createObjectStore(STORE, { keyPath: 'key' });
+      if (!d.objectStoreNames.contains(DELETED_STORE)) {
+        const store = d.createObjectStore(DELETED_STORE, { keyPath: 'key' });
         store.createIndex('account', 'account');
         store.createIndex('chatId', 'chatId');
         store.createIndex('deletedAt', 'deletedAt');
       }
+      if (!d.objectStoreNames.contains(CACHE_STORE)) {
+        const store = d.createObjectStore(CACHE_STORE, { keyPath: 'key' });
+        store.createIndex('account', 'account');
+        store.createIndex('chatId', 'chatId');
+      }
     };
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => {
+      const d = req.result;
+      // Миграция: переносим уже удалённые записи из старого store в новый.
+      if (migrating && d.objectStoreNames.contains(CACHE_STORE)) {
+        const tx = d.transaction([DELETED_STORE, CACHE_STORE], 'readwrite');
+        const deleted = tx.objectStore(DELETED_STORE);
+        tx.objectStore(CACHE_STORE).openCursor().onsuccess = ev => {
+          const cursor = ev.target.result;
+          if (!cursor) return;
+          const row = cursor.value;
+          if (row?.deletedAt) deleted.put(row);
+          cursor.continue();
+        };
+        tx.oncomplete = () => resolve(d);
+        tx.onerror = () => reject(tx.error || new Error('Не удалось обновить локальный архив'));
+      } else resolve(d);
+    };
     req.onerror = () => reject(req.error || new Error('Не удалось открыть локальный архив'));
   });
   return dbPromise;
@@ -40,11 +64,11 @@ function request(tx, req) {
   });
 }
 
-async function mutateRow(key, update) {
+async function mutateRow(storeName, key, update) {
   const d = await db();
   return new Promise((resolve, reject) => {
-    const tx = d.transaction(STORE, 'readwrite');
-    const store = tx.objectStore(STORE);
+    const tx = d.transaction(storeName, 'readwrite');
+    const store = tx.objectStore(storeName);
     let next = null;
     const get = store.get(key);
     get.onsuccess = () => {
@@ -93,17 +117,18 @@ async function preserveMedia(attachments) {
 
 async function hasMediaBudget(incomingBytes) {
   const d = await db();
-  const tx = d.transaction(STORE, 'readonly');
-  const rows = await request(tx, tx.objectStore(STORE).index('account').getAll(accountId()));
+  const tx = d.transaction(DELETED_STORE, 'readonly');
+  const rows = await request(tx, tx.objectStore(DELETED_STORE).index('account').getAll(accountId()));
   const total = rows.reduce((sum, row) => sum + (row.message?.attachments || []).reduce((n, a) => n + (a.spyBlob?.size || 0), 0), 0);
   return total + incomingBytes <= MAX_ARCHIVE_MEDIA_BYTES;
 }
 
 export async function rememberMessage(chatId, message, source = 'sync', { saveMedia = false } = {}) {
   if (!settings.spy || !chatId || !message?.id || message.deletedAt) return false;
+  const key = keyFor(chatId, message.id);
   const d = await db();
-  const tx = d.transaction(STORE, 'readonly');
-  const existing = await request(tx, tx.objectStore(STORE).get(keyFor(chatId, message.id)));
+  const tx = d.transaction(CACHE_STORE, 'readonly');
+  const existing = await request(tx, tx.objectStore(CACHE_STORE).get(key));
   if (existing?.deletedAt) return false;
   if (existing?.message) {
     const stored = existing.message;
@@ -114,15 +139,11 @@ export async function rememberMessage(chatId, message, source = 'sync', { saveMe
     const merged = { ...stored, ...message, attachments };
     if (merged.body === stored.body && merged.editedAt === stored.editedAt && !saveMedia && attachments === stored.attachments) return false;
     if (saveMedia) attachments = await preserveMissingMedia(attachments);
-    const updated = await mutateRow(existing.key, latest => latest && ({ ...latest,
+    await mutateRow(CACHE_STORE, existing.key, latest => latest && ({ ...latest,
       message: { ...(latest.message || {}), ...merged, attachments },
       chatTitle: chatTitle(state.chats.find(c => c.id === chatId) || { type: 'group', title: chatId }),
       ...(!latest.deletedAt ? { source } : {}),
       mediaSaved: attachments.filter(a => a.spyBlob).length }));
-    if (updated?.deletedAt) {
-      bus.emit('spy');
-    }
-    trimRecords().catch(() => {});
     return true;
   }
   const mergedAttachments = (message.attachments || existing?.message?.attachments || []).map((attachment, i) => ({
@@ -133,25 +154,19 @@ export async function rememberMessage(chatId, message, source = 'sync', { saveMe
     } : {})
   }));
   const merged = existing?.message ? { ...existing.message, ...message, attachments: mergedAttachments } : message;
-  // Сначала сохраняем метаданные, чтобы удаление, пришедшее во время загрузки
-  // медиа, не обогнало снимок и не оставило в архиве только ID.
-  const attachments = merged.attachments;
   const row = {
-    ...(existing || {}), key: keyFor(chatId, message.id), account: accountId(), chatId, messageId: message.id,
-    message: { ...merged, attachments }, chatTitle: chatTitle(state.chats.find(c => c.id === chatId) || { type: 'group', title: chatId }), deletedAt: null,
-    archivedAt: existing?.archivedAt || new Date().toISOString(), source
+    key, account: accountId(), chatId, messageId: message.id,
+    message: { ...merged, attachments: mergedAttachments },
+    chatTitle: chatTitle(state.chats.find(c => c.id === chatId) || { type: 'group', title: chatId }),
+    deletedAt: null, archivedAt: existing?.archivedAt || new Date().toISOString(), source
   };
-  await mutateRow(row.key, latest => ({ ...row, ...(latest?.deletedAt ? { deletedAt: latest.deletedAt, source: latest.source } : {}) }));
-  const withMedia = saveMedia ? await preserveMissingMedia(attachments) : attachments;
-  if (withMedia.some((a, i) => a.spyBlob !== attachments[i]?.spyBlob || a.spyMediaError)) {
-    const saved = await mutateRow(row.key, latest => latest?.message && ({ ...latest,
+  await mutateRow(CACHE_STORE, key, latest => ({ ...row, ...(latest?.deletedAt ? { deletedAt: latest.deletedAt, source: latest.source } : {}) }));
+  const withMedia = saveMedia ? await preserveMissingMedia(mergedAttachments) : mergedAttachments;
+  if (withMedia.some((a, i) => a.spyBlob !== mergedAttachments[i]?.spyBlob || a.spyMediaError)) {
+    await mutateRow(CACHE_STORE, key, latest => latest?.message && ({ ...latest,
       message: { ...latest.message, attachments: withMedia },
       mediaSaved: withMedia.filter(a => a.spyBlob).length }));
-    if (saved) {
-      bus.emit('spy');
-    }
   }
-  trimRecords().catch(() => {});
   return true;
 }
 
@@ -162,53 +177,40 @@ async function preserveMissingMedia(attachments) {
   return saved.map((item, i) => item.spyBlob || item.spyMediaError ? item : { ...item, ...attachments[i] });
 }
 
-async function trimRecords() {
-  const d = await db();
-  const tx = d.transaction(STORE, 'readonly');
-  const rows = await request(tx, tx.objectStore(STORE).index('account').getAll(accountId()));
-  const cached = rows.filter(row => !row.deletedAt).sort((a, b) => a.archivedAt.localeCompare(b.archivedAt));
-  const overflow = cached.length - MAX_CACHED_RECORDS;
-  if (overflow <= 0) return;
-  const write = await db();
-  const writeTx = write.transaction(STORE, 'readwrite');
-  await Promise.all(cached.slice(0, overflow).map(row => request(writeTx, writeTx.objectStore(STORE).delete(row.key))));
-}
-
 export async function archiveDeleted(chatId, message, { deletedAt = new Date().toISOString(), source = 'event' } = {}) {
   if (!settings.spy || !chatId || !message?.id) return false;
-  const d = await db();
-  const tx = d.transaction(STORE, 'readonly');
-  const store = tx.objectStore(STORE);
   const key = keyFor(chatId, message.id);
-  const existing = await request(tx, store.get(key));
-  const oldAttachments = existing?.message?.attachments || [];
+  const d = await db();
+  const rx = d.transaction(CACHE_STORE, 'readonly');
+  const cached = await request(rx, rx.objectStore(CACHE_STORE).get(key));
+  const dx = d.transaction(DELETED_STORE, 'readonly');
+  const existing = await request(dx, dx.objectStore(DELETED_STORE).get(key));
+  const oldAttachments = existing?.message?.attachments || cached?.message?.attachments || [];
   const incomingAttachments = message.attachments || [];
   const baseAttachments = incomingAttachments.length ? incomingAttachments : oldAttachments;
   const attachments = baseAttachments.map((item, i) => ({ ...oldAttachments[i], ...item,
     ...(oldAttachments[i]?.spyBlob ? { spyBlob: oldAttachments[i].spyBlob, spyMediaSavedAt: oldAttachments[i].spyMediaSavedAt } : {}) }));
-  const snapshot = { ...(existing?.message || {}), ...message, attachments };
+  const snapshot = { ...(cached?.message || {}), ...(existing?.message || {}), ...message, attachments };
   const title = chatTitle(state.chats.find(c => c.id === chatId) || { type: 'group', title: chatId });
-  await mutateRow(key, latest => ({
+  await mutateRow(DELETED_STORE, key, latest => ({
     ...(latest || {}), key, account: accountId(), chatId, messageId: message.id,
-    message: { ...(latest?.message || {}), ...snapshot, attachments }, chatTitle: latest?.chatTitle || title,
+    message: { ...(latest?.message || {}), ...snapshot, attachments }, chatTitle: latest?.chatTitle || cached?.chatTitle || title,
     deletedAt: latest?.deletedAt || deletedAt,
     archivedAt: latest?.archivedAt || new Date().toISOString(),
     source: latest?.source || source,
     mediaSaved: attachments.filter(a => a.spyBlob).length
   }));
+  if (cached) await mutateRow(CACHE_STORE, key, latest => latest && ({ ...latest, deletedAt, source }));
   bus.emit('spy');
   const savedAttachments = await preserveMissingMedia(attachments);
   if (savedAttachments.some((a, i) => a.spyBlob !== attachments[i]?.spyBlob || a.spyMediaError)) {
-    const updated = await mutateRow(key, latest => latest?.deletedAt && ({
+    await mutateRow(DELETED_STORE, key, latest => latest?.deletedAt && ({
       ...latest,
       message: { ...(latest.message || {}), ...snapshot, attachments: savedAttachments },
       mediaSaved: savedAttachments.filter(a => a.spyBlob).length
     }));
-    if (updated) {
-      bus.emit('spy');
-    }
+    bus.emit('spy');
   }
-  trimRecords().catch(() => {});
   return true;
 }
 
@@ -217,12 +219,15 @@ export async function archiveDeletedById(chatId, messageId, message = null, opti
   if (message?.id) return archiveDeleted(chatId, message, options);
   const key = keyFor(chatId, messageId);
   const title = chatTitle(state.chats.find(c => c.id === chatId) || { type: 'group', title: chatId });
-  await mutateRow(key, existing => ({
+  const d = await db();
+  const tx = d.transaction([CACHE_STORE, DELETED_STORE], 'readonly');
+  const cached = await request(tx, tx.objectStore(CACHE_STORE).get(key));
+  await mutateRow(DELETED_STORE, key, existing => ({
     ...(existing || {}), key, account: accountId(), chatId, messageId,
-    message: existing?.message || null, chatTitle: existing?.chatTitle || title,
+    message: existing?.message || cached?.message || null, chatTitle: existing?.chatTitle || cached?.chatTitle || title,
     deletedAt: existing?.deletedAt || options.deletedAt || new Date().toISOString(),
     archivedAt: existing?.archivedAt || new Date().toISOString(),
-    source: existing?.source || options.source || 'event', mediaSaved: existing?.mediaSaved || 0
+    source: existing?.source || options.source || 'event', mediaSaved: existing?.mediaSaved || cached?.mediaSaved || 0
   }));
   bus.emit('spy');
   return true;
@@ -231,12 +236,12 @@ export async function archiveDeletedById(chatId, messageId, message = null, opti
 export async function archiveClearedChat(chatId) {
   if (!settings.spy || !chatId) return 0;
   const d = await db();
-  const readTx = d.transaction(STORE, 'readonly');
-  const rows = await request(readTx, readTx.objectStore(STORE).index('account').getAll(accountId()));
+  const readTx = d.transaction(CACHE_STORE, 'readonly');
+  const rows = await request(readTx, readTx.objectStore(CACHE_STORE).index('account').getAll(accountId()));
   const targets = rows.filter(row => row.account === accountId() && row.chatId === chatId && !row.deletedAt);
   if (!targets.length) return 0;
   const deletedAt = new Date().toISOString();
-  await Promise.all(targets.map(row => mutateRow(row.key, latest => latest && !latest.deletedAt
+  await Promise.all(targets.map(row => mutateRow(CACHE_STORE, row.key, latest => latest && !latest.deletedAt
     ? { ...latest, deletedAt, source: 'chat-cleared' } : latest)));
   bus.emit('spy');
   return targets.length;
@@ -244,9 +249,8 @@ export async function archiveClearedChat(chatId) {
 
 export async function listArchived(chatId = null) {
   const d = await db();
-  const tx = d.transaction(STORE, 'readonly');
-  const store = tx.objectStore(STORE);
-  const rows = await request(tx, store.index('account').getAll(accountId()));
+  const tx = d.transaction(DELETED_STORE, 'readonly');
+  const rows = await request(tx, tx.objectStore(DELETED_STORE).index('account').getAll(accountId()));
   return rows.filter(row => row.deletedAt && (!chatId || row.chatId === chatId)).sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
 }
 
@@ -257,8 +261,8 @@ export async function archiveMissingFromSync(chatId, messages) {
   const firstSeq = Math.min(...seqs), lastSeq = Math.max(...seqs);
   const present = new Set(messages.map(m => m.id));
   const d = await db();
-  const tx = d.transaction(STORE, 'readonly');
-  const rows = await request(tx, tx.objectStore(STORE).index('account').getAll(accountId()));
+  const tx = d.transaction(CACHE_STORE, 'readonly');
+  const rows = await request(tx, tx.objectStore(CACHE_STORE).index('account').getAll(accountId()));
   const missing = rows.filter(row => row.account === accountId() && row.chatId === chatId && !row.deletedAt && row.message &&
     Number(row.message.seq) >= firstSeq && Number(row.message.seq) <= lastSeq && !present.has(row.messageId));
   for (const row of missing) {
@@ -269,21 +273,21 @@ export async function archiveMissingFromSync(chatId, messages) {
 
 export async function deleteArchived(key) {
   const d = await db();
-  const tx = d.transaction(STORE, 'readwrite');
-  await request(tx, tx.objectStore(STORE).delete(key));
+  const tx = d.transaction(DELETED_STORE, 'readwrite');
+  await request(tx, tx.objectStore(DELETED_STORE).delete(key));
   bus.emit('spy');
 }
 
 export async function clearArchived(chatId = null) {
   const d = await db();
-  const readTx = d.transaction(STORE, 'readonly');
-  const rows = await request(readTx, readTx.objectStore(STORE).index('account').getAll(accountId()));
-  const targets = rows.filter(row => row.account === accountId() && (!chatId || row.chatId === chatId));
-  const writeDb = await db();
   await new Promise((resolve, reject) => {
-    const tx = writeDb.transaction(STORE, 'readwrite');
-    const store = tx.objectStore(STORE);
-    targets.forEach(row => store.delete(row.key));
+    const tx = d.transaction(DELETED_STORE, 'readwrite');
+    const store = tx.objectStore(DELETED_STORE);
+    const q = store.index('account').getAll(accountId());
+    q.onsuccess = () => {
+      const rows = q.result.filter(row => row.account === accountId() && (!chatId || row.chatId === chatId));
+      rows.forEach(row => store.delete(row.key));
+    };
     tx.oncomplete = resolve;
     tx.onerror = () => reject(tx.error || new Error('Не удалось очистить архив'));
     tx.onabort = () => reject(tx.error || new Error('Очистка архива отменена'));
@@ -293,15 +297,14 @@ export async function clearArchived(chatId = null) {
 
 export async function clearSpyCache(chatId = null) {
   const d = await db();
-  const readTx = d.transaction(STORE, 'readonly');
-  const rows = await request(readTx, readTx.objectStore(STORE).index('account').getAll(accountId()));
-  const cached = rows.filter(row => row.account === accountId() && !row.deletedAt && (!chatId || row.chatId === chatId));
-  if (!cached.length) return;
-  const writeDb = await db();
   await new Promise((resolve, reject) => {
-    const tx = writeDb.transaction(STORE, 'readwrite');
-    const store = tx.objectStore(STORE);
-    cached.forEach(row => store.delete(row.key));
+    const tx = d.transaction(CACHE_STORE, 'readwrite');
+    const store = tx.objectStore(CACHE_STORE);
+    const q = store.index('account').getAll(accountId());
+    q.onsuccess = () => {
+      const rows = q.result.filter(row => row.account === accountId() && !row.deletedAt && (!chatId || row.chatId === chatId));
+      rows.forEach(row => store.delete(row.key));
+    };
     tx.oncomplete = resolve;
     tx.onerror = () => reject(tx.error || new Error('Не удалось очистить кэш'));
     tx.onabort = () => reject(tx.error || new Error('Очистка кэша отменена'));

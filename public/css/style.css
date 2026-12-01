@@ -44,14 +44,19 @@ h2{margin:0 0 12px;font-size:22px;letter-spacing:-.3px}h3{margin:24px 0 8px;font
 .badge{background:var(--accent);color:#fff;border-radius:10px;padding:0 7px;font-size:12px;line-height:18px;flex:none}.badge.muted{background:var(--muted)}
 .thread{display:flex;flex-direction:column;min-height:0;min-width:0;height:100%}
 .thead{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line)}
-.spy-trash{color:var(--spy-accent);opacity:1}
-.spy-trash:hover{color:var(--spy-accent);background:color-mix(in srgb,var(--spy-accent) 12%,transparent)}
-.spy-trash.on{color:var(--spy-accent-ink);background:color-mix(in srgb,var(--spy-accent-ink) 12%,transparent)}
-.spy-trash.on:hover{color:var(--spy-accent-ink);background:color-mix(in srgb,var(--spy-accent-ink) 20%,transparent)}
+.spy-trash{color:var(--text);opacity:.8}
+.spy-trash:hover{background:var(--surface);opacity:1}
+.spy-trash.on{background:var(--accent);color:#fff;opacity:1}
+.spy-trash.on:hover{background:var(--accent);color:#fff}
 .spy-trash .ico{color:inherit}
-.rail .spy-trash{color:var(--spy-accent);filter:none;opacity:1}
-.rail .spy-trash.on{color:var(--spy-accent-ink);background:color-mix(in srgb,var(--spy-accent-ink) 12%,transparent)}
-.rail .spy-trash.on:hover{background:color-mix(in srgb,var(--spy-accent-ink) 20%,transparent)}
+.rail .spy-trash{color:var(--text);filter:grayscale(1);opacity:.8}
+.rail .spy-trash.on{filter:none;color:#fff;background:var(--accent)}
+.rail .spy-trash.on:hover{background:var(--accent)}
+@keyframes syncPulse{0%,100%{color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}50%{color:var(--spy-accent-ink);background:color-mix(in srgb,var(--accent) 24%,transparent)}}
+html.syncing .rail .nav-dialogs{animation:syncPulse 1.4s ease-in-out infinite}
+html.syncing .rail .nav-dialogs .ico{color:inherit}
+html.syncing .dlist-head b{color:var(--accent);animation:syncPulseText 1.4s ease-in-out infinite}
+@keyframes syncPulseText{0%,100%{color:var(--accent)}50%{color:var(--spy-accent-ink)}}
 .hinfo{display:flex;align-items:center;gap:12px;cursor:pointer;flex:1;min-width:0}.ht{font-weight:600}.hs{color:var(--muted);font-size:12px}
 .back{display:none}.empty{margin:auto;color:var(--muted)}
 .pinbar{display:flex;gap:8px;padding:6px 14px;border-bottom:1px solid var(--line);font-size:13px;color:var(--muted);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

@@ -7,11 +7,15 @@ import { api, auth, logout, ensureFreshToken } from './api.js?v=26';
 import { settings } from './settings.js?v=26';
 import { state, upsert, removeMsg, setTyping } from './state.js?v=26';
 import { bus } from './utils.js?v=26';
-import { archiveDeleted, archiveDeletedById, archiveClearedChat, archiveMissingFromSync, rememberMessage } from './spy.js?v=26';
+import { archiveDeleted, archiveDeletedById, archiveClearedChat, archiveMissingFromSync, rememberMessage } from './spy.js?v=29';
+import { readChat, writeChat, clearChat, clearAll } from './chatcache.js?v=29';
 
 let ws = null, pollTimer = null, retryTimer = null, retry = 0, running = false, lastTick = 0;
 const spySyncedAt = new Map();
 const spyPending = new Map();
+let cacheTimer = null;
+const accountId = () => auth.data?.user?.id || 'unknown';
+const CHAT_CACHE_MS = 30_000;
 
 export const isGhost = () => settings.ghost;
 export const mode = () => (settings.ghost ? 'ghost' : 'live');
@@ -20,7 +24,39 @@ export async function loadChats() {
   const r = await api('GET', '/chats');
   state.chats = r.chats;
   bus.emit('chats');
+  // Готовый список из /chats: если сервер отдал сообщения чата, сразу в кэш.
+  for (const c of r.chats) {
+    const msgs = Array.isArray(c.messages) ? c.messages : Array.isArray(c.lastMessages) ? c.lastMessages : null;
+    if (msgs?.length) writeChat(accountId(), c.id, msgs).catch(() => {});
+  }
   if (settings.spy) syncSpyTails();
+}
+
+export async function loadCachedChat(chatId) {
+  const messages = await readChat(accountId(), chatId);
+  messages.forEach(m => upsert(chatId, m));
+  return messages;
+}
+
+async function cacheChat(chatId) {
+  const arr = state.msgs.get(chatId) || [];
+  if (arr.length) await writeChat(accountId(), chatId, arr);
+}
+
+export function warmChatCache() {
+  clearInterval(cacheTimer);
+  const tick = async () => {
+    for (const c of state.chats) {
+      if (state.current === c.id) continue; // открытый чат обновляется сам
+      try { await syncChat(c.id, { cacheOnly: true }); } catch {}
+    }
+  };
+  cacheTimer = setInterval(() => { tick().catch(() => {}); }, CHAT_CACHE_MS);
+}
+
+export function forgetChatCache(chatId = null) {
+  if (!auth.data) return;
+  (chatId ? clearChat(accountId(), chatId) : clearAll(accountId())).catch(() => {});
 }
 
 function syncSpyTails() {
@@ -38,7 +74,7 @@ function syncSpyTails() {
 }
 
 // Последние сообщения чата (подхватывает и новые, и правки, и надгробия)
-export async function syncChat(chatId) {
+export async function syncChat(chatId, { cacheOnly = false } = {}) {
   const r = await api('GET', `/chats/${chatId}/messages?limit=50`);
   if (settings.spy) {
     for (const m of r.messages) {
@@ -47,7 +83,14 @@ export async function syncChat(chatId) {
     }
     await archiveMissingFromSync(chatId, r.messages).catch(e => console.warn('spy sync diff', e));
   }
+  if (cacheOnly) {
+    // Не затираем кэш открытого чата и не дёргаем его рендер.
+    if (state.current !== chatId) state.msgs.set(chatId, [...r.messages].sort((a, b) => a.seq - b.seq));
+    await writeChat(accountId(), chatId, r.messages);
+    return;
+  }
   r.messages.forEach(m => upsert(chatId, m));
+  await writeChat(accountId(), chatId, r.messages);
   bus.emit('messages', chatId);
 }
 
@@ -125,10 +168,11 @@ function onEvent({ type, payload: p }) {
         pending.finally(() => { if (spyPending.get(key) === pending) spyPending.delete(key); });
       }
       upsert(p.chatId, p); setTyping(p.chatId, p.senderId, false);
+      cacheChat(p.chatId).catch(() => {});
       bus.emit('messages', p.chatId); reloadChatsSoon(); break;
     case 'message-edited':
       if (settings.spy) rememberMessage(p.chatId, p, 'edit-event', { saveMedia: true }).catch(e => console.warn('spy cache', e));
-      upsert(p.chatId, p, { partial: true }); bus.emit('messages', p.chatId); break;
+      upsert(p.chatId, p, { partial: true }); cacheChat(p.chatId).catch(() => {}); bus.emit('messages', p.chatId); break;
     case 'message-deleted':
       if (settings.spy) {
         const key = `${p.chatId}:${p.messageId}`;
@@ -140,7 +184,7 @@ function onEvent({ type, payload: p }) {
           else await archiveDeletedById(p.chatId, p.messageId, null, { deletedAt: p.deletedAt, source: 'event' });
         })().catch(e => console.warn('spy archive', e));
       }
-      removeMsg(p.chatId, p.messageId); bus.emit('messages', p.chatId); reloadChatsSoon(); break;
+      removeMsg(p.chatId, p.messageId); cacheChat(p.chatId).catch(() => {}); bus.emit('messages', p.chatId); reloadChatsSoon(); break;
     case 'reaction': {
       const m = (state.msgs.get(p.chatId) || []).find(x => x.id === p.messageId);
       if (m) { m.reactions = p.reactions; bus.emit('messages', p.chatId); } break;
@@ -153,8 +197,8 @@ function onEvent({ type, payload: p }) {
     }
     case 'chat-cleared':
       if (settings.spy) archiveClearedChat(p.chatId).catch(e => console.warn('spy clear archive', e));
-      state.msgs.delete(p.chatId); bus.emit('messages', p.chatId); reloadChatsSoon(); break;
-    case 'chat-deleted': state.msgs.delete(p.chatId); reloadChatsSoon(); break;
+      state.msgs.delete(p.chatId); forgetChatCache(p.chatId); bus.emit('messages', p.chatId); reloadChatsSoon(); break;
+    case 'chat-deleted': state.msgs.delete(p.chatId); forgetChatCache(p.chatId); reloadChatsSoon(); break;
     case 'poll-changed': {
       const m = (state.msgs.get(p.chatId) || []).find(x => x.id === p.messageId);
       if (m) { p.poll.myVotes = m.poll?.myVotes ?? null; m.poll = p.poll; bus.emit('messages', p.chatId); } break;
@@ -170,7 +214,7 @@ document.addEventListener('visibilitychange', () => {
 // ---------- управление ----------
 export function stop() {
   running = false;
-  clearInterval(pollTimer); clearTimeout(retryTimer);
+  clearInterval(pollTimer); clearInterval(cacheTimer); clearTimeout(retryTimer);
   if (ws) { ws.onclose = null; ws.close(); ws = null; }
 }
 
@@ -180,6 +224,7 @@ export function start() {
   running = true;
   if (isGhost()) startPoll();
   else { loadChats().catch(() => {}); connect(); }
+  warmChatCache();
   if (settings.spy) syncSpyTails();
 }
 
