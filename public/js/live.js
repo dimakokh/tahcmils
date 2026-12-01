@@ -4,34 +4,42 @@
 //  прочтение и «печатает» не отправляются, всё обновляется опросом раз в N секунд (по умолчанию 30 = 0.5 мин).
 import { CONFIG } from './config.js?v=26';
 import { api, auth, logout, ensureFreshToken } from './api.js?v=26';
-import { settings } from './settings.js?v=35';
+import { settings } from './settings.js?v=36';
 import { state, upsert, removeMsg, setTyping } from './state.js?v=26';
 import { bus } from './utils.js?v=26';
-import { archiveDeleted, archiveDeletedById, archiveClearedChat, archiveMissingFromSync, rememberMessage, ignoredIds } from './spy.js?v=35';
-import { readChat, writeChat, clearChat, clearAll } from './chatcache.js?v=35';
+import { archiveDeleted, archiveDeletedById, archiveClearedChat, archiveMissingFromSync, rememberMessage, ignoredIds } from './spy.js?v=36';
+import { readChat, writeChat, clearChat, clearAll } from './chatcache.js?v=36';
 
-let ws = null, pollTimer = null, retryTimer = null, retry = 0, running = false, lastTick = 0;
+let ws = null, pollTimer = null, retryTimer = null, stableTimer = null, retry = 0, running = false, lastTick = 0;
+// generation обрывает старые async-onclose после stop()/переключения режима.
+let generation = 0, lastChatsLoad = 0, lastCurrentSync = 0, chatsInFlight = null;
 const spySyncedAt = new Map();
 const spyPending = new Map();
 let cacheTimer = null;
 const accountId = () => auth.data?.user?.id || 'unknown';
+const dialogsActive = () => location.pathname.startsWith('/web/dialogs');
 const cacheInterval = () => Math.max(10, Number(settings.spySyncSec) || 30) * 1000;
 
 export const isGhost = () => settings.ghost;
 export const mode = () => (settings.ghost ? 'ghost' : 'live');
 
-export async function loadChats() {
-  const r = await api('GET', '/chats');
-  state.chats = r.chats;
-  bus.emit('chats');
-  // Готовый список из /chats: если сервер отдал сообщения чата, сразу в кэш.
-  for (const c of r.chats) {
-    const msgs = Array.isArray(c.messages) ? c.messages : Array.isArray(c.lastMessages) ? c.lastMessages : null;
-    if (!msgs?.length) continue;
-    const ignored = settings.spy ? await ignoredIds(c.id) : new Set();
-    writeChat(accountId(), c.id, msgs.filter(m => !m.deletedAt && !ignored.has(m.id))).catch(() => {});
-  }
-  if (settings.spy) syncSpyTails();
+export function loadChats() {
+  if (chatsInFlight) return chatsInFlight;   // не дергаем /chats параллельно
+  lastChatsLoad = Date.now();
+  chatsInFlight = (async () => {
+    const r = await api('GET', '/chats');
+    state.chats = r.chats;
+    bus.emit('chats');
+    // Готовый список из /chats: если сервер отдал сообщения чата, сразу в кэш.
+    for (const c of r.chats) {
+      const msgs = Array.isArray(c.messages) ? c.messages : Array.isArray(c.lastMessages) ? c.lastMessages : null;
+      if (!msgs?.length) continue;
+      const ignored = settings.spy ? await ignoredIds(c.id) : new Set();
+      writeChat(accountId(), c.id, msgs.filter(m => !m.deletedAt && !ignored.has(m.id))).catch(() => {});
+    }
+    if (settings.spy) syncSpyTails();
+  })().finally(() => { chatsInFlight = null; });
+  return chatsInFlight;
 }
 
 export async function loadCachedChat(chatId) {
@@ -48,6 +56,9 @@ async function cacheChat(chatId) {
 
 export function warmChatCache() {
   clearInterval(cacheTimer);
+  cacheTimer = null;
+  // Без Шпиона чужие (неоткрытые) чаты вообще не трогаем — иначе висим на API.
+  if (!settings.spy) return;
   const tick = async () => {
     for (const c of state.chats) {
       if (state.current === c.id) continue; // открытый чат обновляется сам
@@ -132,31 +143,52 @@ function startPoll() {
 }
 
 // ---------- WebSocket (обычный режим) ----------
-async function connect() {
+function connect() {
   if (!running || isGhost()) return;
+  const gen = generation;
   const url = `${CONFIG.WS}?token=${encodeURIComponent(auth.data.accessToken)}`;
-  ws = new WebSocket(url);
-  ws.onopen = async () => {
-    retry = 0;
+  let socket;
+  try { socket = new WebSocket(url); }
+  catch (e) { console.warn('socket create', e); retryTimer = setTimeout(connect, Math.min(30000, 1000 * 2 ** retry++)); return; }
+  ws = socket;
+  let opened = false;
+
+  socket.onopen = () => {
+    // Устаревший сокет от предыдущего start()/призрака — сразу закрываем.
+    if (gen !== generation || !running || isGhost() || ws !== socket) { socket.close(); return; }
+    opened = true;
+    // retry сбрасываем только после стабильного соединения, иначе получаем
+    // open→close→open каждые 400 мс и бесконечные GET /chats.
+    clearTimeout(stableTimer);
+    stableTimer = setTimeout(() => {
+      if (gen === generation && ws === socket && socket.readyState === WebSocket.OPEN) retry = 0;
+    }, 5000);
     // Обычный режим означает постоянный online-presence, даже если вкладка в фоне.
     sendPresence(true);
-    // после (пере)подключения события могли потеряться — синхронизируемся
-    try { await loadChats(); if (state.current) await syncChat(state.current); } catch {}
+    // Список чатов нужен один раз за сессию и после длинного разрыва.
+    // При частом реконнекте повторно не дёргаем API.
+    if (dialogsActive() && Date.now() - lastChatsLoad > 30_000) loadChats().catch(() => {});
+    if (state.current && Date.now() - lastCurrentSync > 30_000) {
+      lastCurrentSync = Date.now();
+      syncChat(state.current).catch(() => {});
+    }
   };
-  ws.onmessage = ev => { try { onEvent(JSON.parse(ev.data)); } catch (e) { console.error(e); } };
-  ws.onclose = async ev => {
+  socket.onmessage = ev => {
+    if (gen !== generation || ws !== socket) return;
+    try { onEvent(JSON.parse(ev.data)); } catch (e) { console.error(e); }
+  };
+  socket.onclose = async ev => {
+    if (gen !== generation || ws !== socket) return;
     ws = null;
+    clearTimeout(stableTimer);
     if (ev.code === 4001) return logout(false);
     if (!running || isGhost()) return;
-    // Получаем свежий access token перед reconnect: сервер мог закрыть сокет
-    // после истечения срока его действия.
-    if (!await ensureFreshToken()) {
-      retryTimer = setTimeout(connect, Math.min(30000, 1000 * 2 ** retry++));
-      return;
-    }
+    // Токен мог истечь до handshake — обновляем только в этом случае.
+    if (!opened) await ensureFreshToken();
+    if (gen !== generation || !running || isGhost()) return;
     retryTimer = setTimeout(connect, Math.min(30000, 1000 * 2 ** retry++));
   };
-  ws.onerror = () => { /* onclose выполняет reconnect; suppress unhandled socket noise */ };
+  socket.onerror = () => { /* onclose выполняет reconnect; suppress unhandled socket noise */ };
 }
 
 function sendPresence(active = true) {
@@ -166,7 +198,14 @@ function sendPresence(active = true) {
 }
 
 let chatsDebounce = null;
-const reloadChatsSoon = () => { clearTimeout(chatsDebounce); chatsDebounce = setTimeout(() => loadChats().catch(() => {}), 400); };
+const reloadChatsSoon = () => {
+  clearTimeout(chatsDebounce);
+  chatsDebounce = setTimeout(() => {
+    // Событие уже легло в state через upsert — повторно дёргаем список только
+    // если его давно не обновляли.
+    if (Date.now() - lastChatsLoad > 1500) loadChats().catch(() => {});
+  }, 600);
+};
 
 function onEvent({ type, payload: p }) {
   switch (type) {
@@ -224,18 +263,27 @@ document.addEventListener('visibilitychange', () => {
 
 // ---------- управление ----------
 export function stop() {
+  generation++;
   running = false;
-  clearInterval(pollTimer); clearInterval(cacheTimer); clearTimeout(retryTimer);
-  if (ws) { ws.onclose = null; ws.close(); ws = null; }
+  clearInterval(pollTimer); clearInterval(cacheTimer);
+  clearTimeout(retryTimer); clearTimeout(stableTimer); clearTimeout(chatsDebounce);
+  const old = ws;
+  ws = null;
+  if (old) {
+    old.onopen = null; old.onmessage = null; old.onclose = null; old.onerror = null;
+    try { old.close(); } catch {}
+  }
 }
 
 export function start() {
   stop();
   if (!auth.data) return;
   running = true;
+  // В живом режиме список подтянет сокет (или страница диалогов при открытии).
+  // До открытия чаты/сообщения фоново не запрашиваем.
   if (isGhost()) startPoll();
-  else { loadChats().catch(() => {}); connect(); }
-  warmChatCache();
+  else connect();
+  warmChatCache();     // внутри — проверка settings.spy
   if (settings.spy) syncSpyTails();
 }
 
@@ -252,6 +300,7 @@ bus.on('settings', (next, previous) => {
   if (!auth.data) return;
   if (previous?.spy !== next?.spy) {
     spySyncedAt.clear();
+    warmChatCache();               // выключили — останавливаем интервал, включили — запускаем
     if (next.spy) syncSpyTails();
   }
   if (previous?.ghost !== next?.ghost || previous?.pollSec !== next?.pollSec) start();
