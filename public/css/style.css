@@ -243,3 +243,20 @@ html,body{max-width:100%;overflow-x:hidden}
 .row:hover .mbtn,.row:focus-within .mbtn{display:grid;transform:scale(1.06)}
 .bubble{padding-right:34px}
 @media(max-width:600px){.set-row{flex-wrap:wrap}}
+
+/* Мультиаккаунт: кнопка в рейле и список сессий */
+.rail .acc-btn{position:relative;padding:0;overflow:visible}
+.rail .acc-btn .ava{pointer-events:none}
+.acc-badge{position:absolute;top:-1px;right:-1px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--accent);color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center;pointer-events:none;box-shadow:0 0 0 2px var(--bg)}
+.acc-list{display:flex;flex-direction:column;gap:6px;margin:2px 0 8px}
+.acc-row{display:flex;align-items:center;gap:10px;padding:8px;border-radius:14px;background:var(--surface);cursor:pointer;transition:background .15s}
+.acc-row:hover{background:var(--surface2)}
+.acc-row.on{background:color-mix(in srgb,var(--surface) 82%,var(--accent));box-shadow:inset 0 0 0 1px var(--accent)}
+.acc-row:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.acc-meta{min-width:0;flex:1}
+.acc-name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acc-sub{color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acc-check{color:var(--accent);display:grid;place-items:center;flex:none}
+.acc-del{width:34px;height:34px;background:none;flex:none;opacity:.7}
+.acc-del:hover{opacity:1;background:var(--surface2)}
+@media(max-width:600px){.rail .acc-btn{width:46px;height:46px}}

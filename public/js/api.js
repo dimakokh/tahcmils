@@ -1,19 +1,38 @@
-import { CONFIG } from './config.js?v=42';
-import { bus } from './utils.js?v=42';
+import { CONFIG } from './config.js?v=43';
+import { bus } from './utils.js?v=43';
+import { AUTH_KEY, normalizeSession, rememberSession, forgetSession, sessions, switchSession } from './accounts.js?v=43';
 
-const KEY = 'tm_auth';
+const KEY = AUTH_KEY;
+
+function readActive() {
+  try { return normalizeSession(JSON.parse(localStorage.getItem(KEY) || 'null')); } catch { return null; }
+}
+
+const initial = readActive();
 export const auth = {
-  data: JSON.parse(localStorage.getItem(KEY) || 'null'),
+  data: initial,
   set(d) {
-    this.data = d;
-    d ? localStorage.setItem(KEY, JSON.stringify(d)) : localStorage.removeItem(KEY);
+    const s = normalizeSession(d);
+    this.data = s;
+    if (!s) { localStorage.removeItem(KEY); return; }
+    s.api = CONFIG.API;
+    localStorage.setItem(KEY, JSON.stringify(s));
+    rememberSession(s);
   }
 };
+
+// Миграция старого tm_auth: закрепляем sid и сразу добавляем сессию в список.
+if (initial) {
+  initial.api = initial.api || CONFIG.API;
+  try { localStorage.setItem(KEY, JSON.stringify(initial)); } catch {}
+  rememberSession(initial);
+}
 
 let refreshing = null;
 function refresh() {
   if (!refreshing) {
     refreshing = (async () => {
+      if (!auth.data?.refreshToken) return false;
       const r = await fetch(CONFIG.API + '/auth/refresh', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Slim-Client': CONFIG.CLIENT },
@@ -60,12 +79,17 @@ export async function ensureFreshToken() {
 }
 
 export async function logout(callServer = true) {
-  const rt = auth.data?.refreshToken;
+  const data = auth.data;
+  const rt = data?.refreshToken, id = data?.sid;
   if (callServer && rt) {
     try { await fetch(CONFIG.API + '/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Slim-Client': CONFIG.CLIENT }, body: JSON.stringify({ refreshToken: rt }) }); } catch {}
   }
   auth.set(null);
+  if (id) forgetSession(id);
   blobs.clear();
+  // Если остались другие сессии — переключаемся на первую без выхода на экран входа.
+  const next = sessions()[0];
+  if (next && switchSession(next.sid)) return;
   bus.emit('logout');
 }
 
@@ -73,6 +97,7 @@ export async function logout(callServer = true) {
 const blobs = new Map();
 export function mediaUrl(p) {
   if (!p) return Promise.resolve(null);
+  if (!auth.data) return Promise.reject(new Error('no session'));
   if (!blobs.has(p)) {
     blobs.set(p, fetch(CONFIG.API + p, { headers: { Authorization: 'Bearer ' + auth.data.accessToken } })
       .then(r => r.ok ? r.blob() : Promise.reject(new Error('media ' + r.status)))

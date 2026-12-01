@@ -1,9 +1,11 @@
-import { api, auth, logout } from '../api.js?v=42';
-import { CONFIG } from '../config.js?v=42';
-import { settings, saveSettings } from '../settings.js?v=42';
-import { h, fmtTime, toast } from '../utils.js?v=42';
-import { avatar, modal } from '../ui.js?v=42';
-import { icon } from '../icons.js?v=42';
+import { api, auth, logout } from '../api.js?v=43';
+import { CONFIG } from '../config.js?v=43';
+import { settings, saveSettings } from '../settings.js?v=43';
+import { h, fmtTime, toast } from '../utils.js?v=43';
+import { avatar, modal } from '../ui.js?v=43';
+import { icon } from '../icons.js?v=43';
+import { sessions, startAddAccount } from '../accounts.js?v=43';
+import { openAccounts } from '../accountpanel.js?v=43';
 
 const WHO = [['everybody', 'Все'], ['contacts', 'Контакты'], ['nobody', 'Никто']];
 const PRIV = [['lastSeen', 'Время визита'], ['photo', 'Фото профиля'], ['bio', 'О себе'], ['messages', 'Кто может писать'], ['groupInvites', 'Приглашения в группы'], ['phone', 'Телефон']];
@@ -89,6 +91,7 @@ export function mount(root) {
   }
 
   const u = auth.data.user;
+  const accountsCount = sessions().length;
   const head = h('div', { class: 'set-head' },
     avatar(u.avatarUrl, u.displayName, 56),
     h('div', {}, h('h2', { style: 'margin:0' }, 'Настройки'), h('p', {}, '@' + (u.username || 'user'))));
@@ -118,6 +121,10 @@ export function mount(root) {
       designCard,
       section('shield', 'Приватность аккаунта', 'Кто видит ваши данные.', privBox),
       section('users', 'Заблокированные', null, blocked),
+      section('users', 'Аккаунты', 'Несколько сессий можно держать в одном браузере и переключаться между ними. Повторный вход в тот же аккаунт создаёт отдельную сессию.',
+        h('div', { class: 'set-actions' },
+          h('button', { class: 'btn', onclick: openAccounts }, icon('users', 18), `Аккаунты (${accountsCount})`),
+          h('button', { class: 'btn', onclick: startAddAccount }, icon('plus', 18), 'Добавить аккаунт'))),
       section('lock', 'Безопасность', null,
         h('div', { class: 'set-actions' },
           h('button', { class: 'btn', onclick: passwordModal }, icon('lock', 18), u.hasPassword ? 'Сменить пароль' : 'Установить пароль'),
@@ -128,7 +135,7 @@ export function mount(root) {
         api_,
         h('p', { class: 'muted small' }, 'Свой Node-прокси (/api) или напрямую https://slimchat.me. Cloudflare Worker не рекомендуется.'),
         h('a', { class: 'set-link', href: 'https://slimchat.me/api/', target: '_blank', rel: 'noopener noreferrer' }, 'Документация API SlimChat ↗')),
-      h('div', { class: 'set-actions' }, h('button', { class: 'btn danger', onclick: () => logout() }, icon('logout', 18), 'Выйти'))))));
+      h('div', { class: 'set-actions' }, h('button', { class: 'btn danger', onclick: () => logout() }, icon('logout', 18), 'Выйти из аккаунта'))))));
 
   async function loadDevices() {
     try {

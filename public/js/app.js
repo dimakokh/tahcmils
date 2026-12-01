@@ -1,20 +1,23 @@
-import { route, go, resolve, url } from './router2.js?v=42';
-import { icon, iconButton } from './icons.js?v=42';
-import { auth, api } from './api.js?v=42';
-import { bus, h } from './utils.js?v=42';
-import { state } from './state.js?v=42';
-import { settings, saveSettings, applyTheme } from './settings.js?v=42';
-import * as live from './live.js?v=42';
-import * as login from './pages/login.js?v=42';
-import * as dialogs from './pages/dialogs.js?v=42';
-import * as profile from './pages/profile.js?v=42';
-import * as me from './pages/me.js?v=42';
-import * as search from './pages/search.js?v=42';
-import * as settingsPage from './pages/settings.js?v=42';
+import { route, go, resolve, url } from './router2.js?v=43';
+import { icon, iconButton } from './icons.js?v=43';
+import { auth, api } from './api.js?v=43';
+import { bus, h } from './utils.js?v=43';
+import { state } from './state.js?v=43';
+import { settings, saveSettings, applyTheme } from './settings.js?v=43';
+import { isAddMode, sessions } from './accounts.js?v=43';
+import { openAccounts } from './accountpanel.js?v=43';
+import { avatar } from './ui.js?v=43';
+import * as live from './live.js?v=43';
+import * as login from './pages/login.js?v=43';
+import * as dialogs from './pages/dialogs.js?v=43';
+import * as profile from './pages/profile.js?v=43';
+import * as me from './pages/me.js?v=43';
+import * as search from './pages/search.js?v=43';
+import * as settingsPage from './pages/settings.js?v=43';
 
 applyTheme();
 const root = document.getElementById('app');
-let cur = null, shell = null, view = null, coinEl = null, ghostBtn = null, spyBtn = null, coinTimer = null;
+let cur = null, shell = null, view = null, coinEl = null, ghostBtn = null, spyBtn = null, accBtn = null, coinTimer = null;
 
 const NAV = [['/web/dialogs', 'chat', 'Диалоги'], ['/web/search', 'search', 'Поиск'], ['/web/me', 'user', 'Профиль'], ['/web/settings', 'settings', 'Настройки']];
 
@@ -38,13 +41,22 @@ function ensureShell() {
     e.preventDefault();
     bus.emit('spy:open-archive');
   });
+  const count = sessions().length;
+  const activeName = auth.data?.user?.displayName || auth.data?.user?.username;
+  accBtn = h('button', {
+    class: 'ibtn acc-btn', type: 'button',
+    title: 'Аккаунты' + (activeName ? ': ' + activeName : '') + (count > 1 ? ` · ${count}` : ''),
+    'aria-label': 'Аккаунты',
+    onclick: openAccounts
+  }, avatar(auth.data?.user?.avatarUrl, activeName, 26));
+  if (count > 1) accBtn.append(h('span', { class: 'acc-badge' }, String(count)));
   view = h('main', { class: 'view' });
   shell = h('div', { class: 'shell' },
     h('nav', { class: 'rail' }, ...NAV.map(([href, ic, t]) => {
       const a = h('a', { href: url(href), 'data-link': true, 'data-nav': true, class: 'ibtn' + (href === '/web/dialogs' ? ' nav-dialogs' : ''), title: t, 'aria-label': t });
       a.append(icon(ic, 24));
       return a;
-    }), h('span', { class: 'grow' }), ghostBtn, spyBtn, coinEl),
+    }), h('span', { class: 'grow' }), ghostBtn, spyBtn, accBtn, coinEl),
     view);
   root.replaceChildren(shell);
   loadCoins(); clearInterval(coinTimer); coinTimer = setInterval(loadCoins, 60000);
@@ -52,7 +64,7 @@ function ensureShell() {
 
 function show(name, page, ctx) {
   if (name !== 'login' && !auth.data) return go('/web/login', true);
-  if (name === 'login' && auth.data) return go('/web/dialogs', true);
+  if (name === 'login' && auth.data && !isAddMode()) return go('/web/dialogs', true);
   if (cur && cur.name === name && cur.api?.update) { cur.api.update(ctx); return markActive(); }
   cur?.api?.destroy?.();
   document.body.classList.remove('dlg-open');
@@ -77,8 +89,23 @@ route('/web/settings', c => show('settings', settingsPage, c));
 
 bus.on('coins', loadCoins);
 bus.on('settings', markActive);
+// Другая вкладка переключила аккаунт — перезагружаемся, чтобы не смешать данные.
+window.addEventListener('storage', e => {
+  if (e.key !== 'tm_auth') return;
+  let next = null;
+  try { next = JSON.parse(e.newValue || 'null')?.sid || null; } catch {}
+  if (next !== (auth.data?.sid || null)) location.reload();
+});
 bus.on('logout', () => { live.stop(); cur?.api?.destroy?.(); cur = null; shell = null; clearInterval(coinTimer); state.chats = []; state.msgs.clear(); go('/web/login', true); });
-bus.on('login', () => { live.start(); go('/web/dialogs', true); });
+bus.on('login', () => {
+  live.stop();
+  cur?.api?.destroy?.();
+  cur = null; shell = null;
+  state.chats = []; state.msgs.clear(); state.typing.clear(); state.current = null; state.coins = 0;
+  live.start();
+  go('/web/dialogs', true);
+  loadCoins();
+});
 
 if (auth.data) live.start();
 resolve();
