@@ -7,8 +7,8 @@ import { api, auth, logout, ensureFreshToken } from './api.js?v=26';
 import { settings } from './settings.js?v=26';
 import { state, upsert, removeMsg, setTyping } from './state.js?v=26';
 import { bus } from './utils.js?v=26';
-import { archiveDeleted, archiveDeletedById, archiveClearedChat, archiveMissingFromSync, rememberMessage } from './spy.js?v=29';
-import { readChat, writeChat, clearChat, clearAll } from './chatcache.js?v=29';
+import { archiveDeleted, archiveDeletedById, archiveClearedChat, archiveMissingFromSync, rememberMessage } from './spy.js?v=30';
+import { readChat, writeChat, clearChat, clearAll } from './chatcache.js?v=30';
 
 let ws = null, pollTimer = null, retryTimer = null, retry = 0, running = false, lastTick = 0;
 const spySyncedAt = new Map();
@@ -27,13 +27,13 @@ export async function loadChats() {
   // Готовый список из /chats: если сервер отдал сообщения чата, сразу в кэш.
   for (const c of r.chats) {
     const msgs = Array.isArray(c.messages) ? c.messages : Array.isArray(c.lastMessages) ? c.lastMessages : null;
-    if (msgs?.length) writeChat(accountId(), c.id, msgs).catch(() => {});
+    if (msgs?.length) writeChat(accountId(), c.id, msgs.filter(m => !m.deletedAt)).catch(() => {});
   }
   if (settings.spy) syncSpyTails();
 }
 
 export async function loadCachedChat(chatId) {
-  const messages = await readChat(accountId(), chatId);
+  const messages = (await readChat(accountId(), chatId)).filter(m => !m.deletedAt);
   messages.forEach(m => upsert(chatId, m));
   return messages;
 }
@@ -83,14 +83,16 @@ export async function syncChat(chatId, { cacheOnly = false } = {}) {
     }
     await archiveMissingFromSync(chatId, r.messages).catch(e => console.warn('spy sync diff', e));
   }
+  // Надгробия сервера не содержат текста — в кэш переписки их не пишем.
+  const cacheable = r.messages.filter(m => !m.deletedAt);
   if (cacheOnly) {
     // Не затираем кэш открытого чата и не дёргаем его рендер.
-    if (state.current !== chatId) state.msgs.set(chatId, [...r.messages].sort((a, b) => a.seq - b.seq));
-    await writeChat(accountId(), chatId, r.messages);
+    if (state.current !== chatId) state.msgs.set(chatId, [...cacheable].sort((a, b) => a.seq - b.seq));
+    await writeChat(accountId(), chatId, cacheable);
     return;
   }
   r.messages.forEach(m => upsert(chatId, m));
-  await writeChat(accountId(), chatId, r.messages);
+  await writeChat(accountId(), chatId, cacheable);
   bus.emit('messages', chatId);
 }
 

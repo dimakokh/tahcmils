@@ -177,6 +177,17 @@ async function preserveMissingMedia(attachments) {
   return saved.map((item, i) => item.spyBlob || item.spyMediaError ? item : { ...item, ...attachments[i] });
 }
 
+// Серверное надгробие приходит без текста. Локальный снимок главнее:
+// пустые поля сервера никогда не затирают сохранённый body/медиа/отправителя.
+function mergeSnapshot(saved, incoming) {
+  const out = { ...(incoming || {}) };
+  for (const [k, v] of Object.entries(saved || {})) {
+    if (v !== undefined && v !== null && v !== '') out[k] = v;
+  }
+  if ((saved?.attachments || []).length) out.attachments = saved.attachments;
+  return out;
+}
+
 export async function archiveDeleted(chatId, message, { deletedAt = new Date().toISOString(), source = 'event' } = {}) {
   if (!settings.spy || !chatId || !message?.id) return false;
   const key = keyFor(chatId, message.id);
@@ -190,11 +201,12 @@ export async function archiveDeleted(chatId, message, { deletedAt = new Date().t
   const baseAttachments = incomingAttachments.length ? incomingAttachments : oldAttachments;
   const attachments = baseAttachments.map((item, i) => ({ ...oldAttachments[i], ...item,
     ...(oldAttachments[i]?.spyBlob ? { spyBlob: oldAttachments[i].spyBlob, spyMediaSavedAt: oldAttachments[i].spyMediaSavedAt } : {}) }));
-  const snapshot = { ...(cached?.message || {}), ...(existing?.message || {}), ...message, attachments };
+  const saved = existing?.message || cached?.message || {};
+  const snapshot = { ...mergeSnapshot(saved, message), attachments };
   const title = chatTitle(state.chats.find(c => c.id === chatId) || { type: 'group', title: chatId });
   await mutateRow(DELETED_STORE, key, latest => ({
     ...(latest || {}), key, account: accountId(), chatId, messageId: message.id,
-    message: { ...(latest?.message || {}), ...snapshot, attachments }, chatTitle: latest?.chatTitle || cached?.chatTitle || title,
+    message: mergeSnapshot(latest?.message || {}, snapshot), chatTitle: latest?.chatTitle || cached?.chatTitle || title,
     deletedAt: latest?.deletedAt || deletedAt,
     archivedAt: latest?.archivedAt || new Date().toISOString(),
     source: latest?.source || source,
@@ -206,7 +218,7 @@ export async function archiveDeleted(chatId, message, { deletedAt = new Date().t
   if (savedAttachments.some((a, i) => a.spyBlob !== attachments[i]?.spyBlob || a.spyMediaError)) {
     await mutateRow(DELETED_STORE, key, latest => latest?.deletedAt && ({
       ...latest,
-      message: { ...(latest.message || {}), ...snapshot, attachments: savedAttachments },
+      message: mergeSnapshot(latest.message || {}, { ...snapshot, attachments: savedAttachments }),
       mediaSaved: savedAttachments.filter(a => a.spyBlob).length
     }));
     bus.emit('spy');
@@ -238,12 +250,10 @@ export async function archiveClearedChat(chatId) {
   const d = await db();
   const readTx = d.transaction(CACHE_STORE, 'readonly');
   const rows = await request(readTx, readTx.objectStore(CACHE_STORE).index('account').getAll(accountId()));
-  const targets = rows.filter(row => row.account === accountId() && row.chatId === chatId && !row.deletedAt);
+  const targets = rows.filter(row => row.account === accountId() && row.chatId === chatId && !row.deletedAt && row.message);
   if (!targets.length) return 0;
   const deletedAt = new Date().toISOString();
-  await Promise.all(targets.map(row => mutateRow(CACHE_STORE, row.key, latest => latest && !latest.deletedAt
-    ? { ...latest, deletedAt, source: 'chat-cleared' } : latest)));
-  bus.emit('spy');
+  for (const row of targets) await archiveDeleted(chatId, row.message, { deletedAt, source: 'chat-cleared' });
   return targets.length;
 }
 

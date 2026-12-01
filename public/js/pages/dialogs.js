@@ -9,7 +9,7 @@ import { icon, iconButton } from '../icons.js?v=26';
 import { avatar, contextMenu, confirmBox, modal, ibtn } from '../ui.js?v=26';
 import { renderMessage } from '../components/message.js?v=26';
 import { giftModal, pollModal, scheduleModal, scheduledModal, searchModal, pinsModal, groupInfo, newGroupModal, joinByLink } from '../components/modals.js?v=26';
-import { listArchived, deleteArchived, clearArchived, clearSpyCache, archiveClearedChat, spyMediaUrl, archiveDeleted, rememberMessage } from '../spy.js?v=29';
+import { listArchived, deleteArchived, clearArchived, clearSpyCache, archiveClearedChat, spyMediaUrl, archiveDeleted, rememberMessage } from '../spy.js?v=30';
 
 const TTLS = [[0, 'выкл'], [60, '1 мин'], [3600, '1 ч'], [86400, '1 день'], [604800, '1 нед']];
 
