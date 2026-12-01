@@ -1,8 +1,8 @@
 // Локальный архив удалённых сообщений. Записи остаются только в этом браузере.
 // Удалённые сообщения хранятся в отдельном store и НЕ очищаются автоматически.
 import { auth } from './api.js?v=26';
-import { CONFIG } from './config.js?v=26';
-import { settings } from './settings.js?v=37';
+import { CONFIG } from './config.js?v=38';
+import { settings } from './settings.js?v=38';
 import { bus } from './utils.js?v=26';
 import { state, chatTitle } from './state.js?v=26';
 

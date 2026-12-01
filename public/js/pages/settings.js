@@ -1,8 +1,8 @@
 import { api, auth, logout } from '../api.js?v=26';
-import { CONFIG } from '../config.js?v=26';
-import { settings, saveSettings } from '../settings.js?v=37';
+import { CONFIG } from '../config.js?v=38';
+import { settings, saveSettings } from '../settings.js?v=38';
 import { h, fmtTime, toast } from '../utils.js?v=26';
-import { avatar, modal } from '../ui.js?v=37';
+import { avatar, modal } from '../ui.js?v=38';
 import { icon } from '../icons.js?v=26';
 
 const WHO = [['everybody', 'Все'], ['contacts', 'Контакты'], ['nobody', 'Никто']];
@@ -126,7 +126,7 @@ export function mount(root) {
         h('div', { class: 'set-actions' }, h('button', { class: 'btn', onclick: async () => { try { await api('DELETE', '/auth/devices'); toast('Остальные сеансы завершены'); loadDevices(); } catch (e) { toast(e.message); } } }, icon('devices', 18), 'Завершить остальные'))),
       section('server', 'Сервер', null,
         api_,
-        h('p', { class: 'muted small' }, 'Свой прокси (/api), Cloudflare Worker или напрямую https://slimchat.me там, где нет CORS.'),
+        h('p', { class: 'muted small' }, 'Свой Node-прокси (/api) или напрямую https://slimchat.me. Cloudflare Worker не рекомендуется.'),
         h('a', { class: 'set-link', href: 'https://slimchat.me/api/', target: '_blank', rel: 'noopener noreferrer' }, 'Документация API SlimChat ↗')),
       h('div', { class: 'set-actions' }, h('button', { class: 'btn danger', onclick: () => logout() }, icon('logout', 18), 'Выйти'))))));
 

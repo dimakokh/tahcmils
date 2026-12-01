@@ -3,14 +3,14 @@ import { icon, iconButton } from './icons.js?v=26';
 import { auth, api } from './api.js?v=26';
 import { bus, h } from './utils.js?v=26';
 import { state } from './state.js?v=26';
-import { settings, saveSettings, applyTheme } from './settings.js?v=37';
-import * as live from './live.js?v=37';
+import { settings, saveSettings, applyTheme } from './settings.js?v=38';
+import * as live from './live.js?v=38';
 import * as login from './pages/login.js?v=26';
-import * as dialogs from './pages/dialogs.js?v=37';
+import * as dialogs from './pages/dialogs.js?v=38';
 import * as profile from './pages/profile.js?v=26';
 import * as me from './pages/me.js?v=26';
 import * as search from './pages/search.js?v=26';
-import * as settingsPage from './pages/settings.js?v=37';
+import * as settingsPage from './pages/settings.js?v=38';
 
 applyTheme();
 const root = document.getElementById('app');
