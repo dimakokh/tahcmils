@@ -1,8 +1,8 @@
 // Локальный архив удалённых сообщений. Записи остаются только в этом браузере.
 // Удалённые сообщения хранятся в отдельном store и НЕ очищаются автоматически.
 import { auth } from './api.js?v=26';
-import { CONFIG } from './config.js?v=39';
-import { settings } from './settings.js?v=39';
+import { CONFIG } from './config.js?v=40';
+import { settings } from './settings.js?v=40';
 import { bus } from './utils.js?v=26';
 import { state, chatTitle } from './state.js?v=26';
 
@@ -410,6 +410,7 @@ export async function clearSpyCache(chatId = null) {
   bus.emit('spy');
 }
 
-export function spyMediaUrl(attachment) {
-  return attachment?.spyBlob ? URL.createObjectURL(attachment.spyBlob) : Promise.reject(new Error(attachment?.spyMediaError || 'Локальной копии нет'));
+export async function spyMediaUrl(attachment) {
+  if (attachment?.spyBlob) return URL.createObjectURL(attachment.spyBlob);
+  throw new Error(attachment?.spyMediaError || 'Локальной копии нет');
 }

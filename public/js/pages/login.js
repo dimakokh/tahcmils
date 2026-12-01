@@ -1,5 +1,5 @@
 import { api, auth } from '../api.js?v=26';
-import { CONFIG } from '../config.js?v=39';
+import { CONFIG } from '../config.js?v=40';
 import { h, bus } from '../utils.js?v=26';
 import { icon } from '../icons.js?v=26';
 

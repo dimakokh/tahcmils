@@ -1,7 +1,7 @@
 :root{--bg:#fff;--surface:#f4f5f7;--surface2:#eaecf0;--field:#e1e4ea;--line:#e4e7ec;--text:#15181d;--muted:#7b8494;--accent:#5b6cff;--danger:#e5484d;--ok:#2fa56a;color-scheme:light}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1115;--surface:#171a21;--surface2:#20242d;--field:#11141a;--line:#272c36;--text:#e8ebf0;--muted:#8a93a3;color-scheme:dark}}
 :root[data-theme=dark]{--bg:#0f1115;--surface:#171a21;--surface2:#20242d;--field:#11141a;--line:#272c36;--text:#e8ebf0;--muted:#8a93a3;color-scheme:dark}
-:root{--spy-accent:color-mix(in srgb,var(--accent) 50%,#000);--spy-accent-ink:color-mix(in srgb,var(--accent) 25%,#000)}
+:root{--spy-accent:color-mix(in srgb,var(--accent) 50%,#000);--spy-accent-ink:color-mix(in srgb,var(--accent) 25%,#000);--ghost-accent:color-mix(in srgb,var(--accent) 68%,#000)}
 *{box-sizing:border-box}html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
 a{color:inherit;text-decoration:none}button{font:inherit}.hidden{display:none!important}.grow{flex:1;min-width:0}.muted{color:var(--muted)}.small{font-size:12px}.pad{padding:16px}.full{width:100%}
@@ -94,7 +94,7 @@ html.syncing .dlist-head b{color:var(--accent);animation:syncPulseText 1.4s ease
 .spy-record-head{display:flex;align-items:center;gap:8px;min-width:0}
 .spy-record-head b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .spy-record-head time{margin-left:auto;white-space:nowrap}
-.spy-record-delete{width:30px;height:30px;color:var(--spy-accent)}
+.spy-record-delete{width:30px;height:30px;color:var(--ghost-accent)}
 .spy-record-meta{font-size:11px}
 .spy-record-body{white-space:pre-wrap;overflow-wrap:anywhere}
 .spy-media{max-width:100%;overflow:hidden;border-radius:10px;color:var(--muted);font-size:12px}
@@ -102,7 +102,7 @@ html.syncing .dlist-head b{color:var(--accent);animation:syncPulseText 1.4s ease
 .menu{position:fixed;z-index:150;background:var(--bg);border:1px solid var(--line);box-shadow:0 8px 30px #0003;border-radius:14px;padding:6px;min-width:190px;display:flex;flex-direction:column}
 .menu-item{background:none;border:0;color:var(--text);text-align:left;padding:8px 12px;border-radius:9px;cursor:pointer}.menu-item:hover{background:var(--surface)}.menu-item.danger{color:var(--danger)}
 .menu-row{display:flex;gap:2px;padding:2px}.menu-row button{background:none;border:0;font-size:22px;cursor:pointer;border-radius:9px;padding:2px 5px}.menu-row button:hover{background:var(--surface)}
-.menu-info{display:flex;align-items:center;gap:6px;padding:6px 12px;color:var(--muted);font-size:12px;line-height:1.35;border-bottom:1px solid var(--line);white-space:normal;word-break:break-word}.menu-info:last-child{border-bottom:0}.menu-info .ico{flex:none;color:var(--spy-accent)}.menu-info.ghost-info .ico{color:color-mix(in srgb,var(--accent) 68%,#000)}
+.menu-info{display:flex;align-items:center;gap:6px;padding:6px 12px;color:var(--muted);font-size:12px;line-height:1.35;border-bottom:1px solid var(--line);white-space:normal;word-break:break-word}.menu-info:last-child{border-bottom:0}.menu-info .ico{flex:none;color:var(--spy-accent)}.menu-info.ghost-info .ico{color:var(--ghost-accent)}
 .gift-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px;margin:8px 0}
 .gift{background:var(--surface);border:2px solid transparent;border-radius:14px;padding:10px 4px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--text)}
 .gift.on{border-color:var(--accent)}.ge{font-size:34px}.gp{font-size:12px;color:var(--muted)}
@@ -190,7 +190,7 @@ body{font-size:16px}
 .ghost-info .ibtn:disabled{opacity:.45}
 .meta .tick{display:inline-flex;align-items:center;color:inherit}
 .meta .tick .ico{width:14px;height:14px}
-.meta .tick.local{color:color-mix(in srgb,var(--accent) 68%,#000)}
+.meta .tick.local{color:var(--ghost-accent)}
 .row.localread .bubble{filter:brightness(.92)}
 .row.mine.localread .bubble{filter:brightness(.88)}
 .ghost-info .ico,.nowrite .ico,.pinbar .ico{width:14px;height:14px}

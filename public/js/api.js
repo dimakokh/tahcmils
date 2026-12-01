@@ -1,4 +1,4 @@
-import { CONFIG } from './config.js?v=39';
+import { CONFIG } from './config.js?v=40';
 import { bus } from './utils.js?v=26';
 
 const KEY = 'tm_auth';
