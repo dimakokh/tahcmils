@@ -2,7 +2,7 @@
 // Удалённые сообщения хранятся в отдельном store и НЕ очищаются автоматически.
 import { auth } from './api.js?v=26';
 import { CONFIG } from './config.js?v=26';
-import { settings } from './settings.js?v=36';
+import { settings } from './settings.js?v=37';
 import { bus } from './utils.js?v=26';
 import { state, chatTitle } from './state.js?v=26';
 
@@ -305,7 +305,7 @@ export async function archiveDeletedById(chatId, messageId, message = null, opti
 }
 
 export async function archiveClearedChat(chatId) {
-  if (!settings.spy || !chatId || !settings.spyAutoSnapshot) return 0;
+  if (!settings.spy || !chatId) return 0;
   const ignored = await ignoredIds(chatId);
   const d = await db();
   const readTx = d.transaction(CACHE_STORE, 'readonly');

@@ -1,8 +1,8 @@
 import { api, auth, logout } from '../api.js?v=26';
 import { CONFIG } from '../config.js?v=26';
-import { settings, saveSettings } from '../settings.js?v=36';
+import { settings, saveSettings } from '../settings.js?v=37';
 import { h, fmtTime, toast } from '../utils.js?v=26';
-import { avatar, modal } from '../ui.js?v=36';
+import { avatar, modal } from '../ui.js?v=37';
 import { icon } from '../icons.js?v=26';
 
 const WHO = [['everybody', 'Все'], ['contacts', 'Контакты'], ['nobody', 'Никто']];
@@ -41,6 +41,11 @@ export function mount(root) {
   const spySaveMedia = h('input', { type: 'checkbox', checked: settings.spySaveMedia, onchange: e => saveSettings({ spySaveMedia: e.target.checked }) });
   const spyAutoSnapshot = h('input', { type: 'checkbox', checked: settings.spyAutoSnapshot, onchange: e => saveSettings({ spyAutoSnapshot: e.target.checked }) });
   const spySync = h('input', { type: 'number', min: 10, max: 300, value: settings.spySyncSec || 30, style: 'width:90px', onchange: e => saveSettings({ spySyncSec: Math.min(300, Math.max(10, +e.target.value || 30)) }) });
+  const spyBackgroundSync = h('input', { type: 'checkbox', checked: settings.spyBackgroundSync, onchange: e => {
+    spySync.disabled = !e.target.checked;
+    saveSettings({ spyBackgroundSync: e.target.checked });
+  } });
+  spySync.disabled = !settings.spyBackgroundSync;
   const localRead = h('input', { type: 'checkbox', checked: settings.localRead, onchange: e => saveSettings({ localRead: e.target.checked }) });
   const poll = h('input', { type: 'number', min: 10, max: 300, value: settings.pollSec, style: 'width:90px', onchange: e => saveSettings({ pollSec: Math.min(300, Math.max(10, +e.target.value || 30)) }) });
   const ACCENTS = ['#5b6cff', '#e5484d', '#2fa56a', '#f5a623', '#8b5cf6', '#06b6d4'];
@@ -106,9 +111,10 @@ export function mount(root) {
         row('Включить шпиона', null, spy),
         row('Метка «удалено»', 'Показывать в действиях сообщения значение времени отправки и удаления (включается отдельно)', spyDeletedBadge),
         row('Метка призрака', '«Отметка о прочтении не отправлена» в действиях сообщения', spyGhostBadge),
-        row('Фоновая синхронизация', 'Секунд между обновлениями кэша неоткрытых чатов', spySync),
+        row('Фоновая синхронизация', 'Экстра-режим: периодически обновлять кэш неоткрытых чатов. По умолчанию выключено — удаление берётся из локальной копии или события', spyBackgroundSync),
+        row('Интервал синхронизации', 'Только для экстра-режима, 10–300 секунд', spySync),
         row('Сохранять медиа', 'Копировать фото, видео и кружки в локальный архив. До 20 МБ на файл и 150 МБ в сумме', spySaveMedia),
-        row('Снимок перед удалением', 'Дополнительно сохранять всю текущую ленту перед удалением сообщения или очисткой чата', spyAutoSnapshot)),
+        row('Снимок перед удалением', 'Экстра-режим: дополнительно сохранять всю текущую ленту перед удалением сообщения или очисткой чата', spyAutoSnapshot)),
       designCard,
       section('shield', 'Приватность аккаунта', 'Кто видит ваши данные.', privBox),
       section('users', 'Заблокированные', null, blocked),

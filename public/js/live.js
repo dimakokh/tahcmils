@@ -4,16 +4,15 @@
 //  прочтение и «печатает» не отправляются, всё обновляется опросом раз в N секунд (по умолчанию 30 = 0.5 мин).
 import { CONFIG } from './config.js?v=26';
 import { api, auth, logout, ensureFreshToken } from './api.js?v=26';
-import { settings } from './settings.js?v=36';
+import { settings } from './settings.js?v=37';
 import { state, upsert, removeMsg, setTyping } from './state.js?v=26';
 import { bus } from './utils.js?v=26';
-import { archiveDeleted, archiveDeletedById, archiveClearedChat, archiveMissingFromSync, rememberMessage, ignoredIds } from './spy.js?v=36';
-import { readChat, writeChat, clearChat, clearAll } from './chatcache.js?v=36';
+import { archiveDeleted, archiveDeletedById, archiveClearedChat, archiveMissingFromSync, rememberMessage, ignoredIds } from './spy.js?v=37';
+import { readChat, writeChat, clearChat, clearAll } from './chatcache.js?v=37';
 
 let ws = null, pollTimer = null, retryTimer = null, stableTimer = null, retry = 0, running = false, lastTick = 0;
 // generation обрывает старые async-onclose после stop()/переключения режима.
 let generation = 0, lastChatsLoad = 0, lastCurrentSync = 0, chatsInFlight = null;
-const spySyncedAt = new Map();
 const spyPending = new Map();
 let cacheTimer = null;
 const accountId = () => auth.data?.user?.id || 'unknown';
@@ -37,7 +36,6 @@ export function loadChats() {
       const ignored = settings.spy ? await ignoredIds(c.id) : new Set();
       writeChat(accountId(), c.id, msgs.filter(m => !m.deletedAt && !ignored.has(m.id))).catch(() => {});
     }
-    if (settings.spy) syncSpyTails();
   })().finally(() => { chatsInFlight = null; });
   return chatsInFlight;
 }
@@ -57,8 +55,9 @@ async function cacheChat(chatId) {
 export function warmChatCache() {
   clearInterval(cacheTimer);
   cacheTimer = null;
-  // Без Шпиона чужие (неоткрытые) чаты вообще не трогаем — иначе висим на API.
-  if (!settings.spy) return;
+  // По умолчанию неоткрытые чаты не опрашиваются вообще. Это экстра-режим
+  // для тех, кто сам включил фоновую синхронизацию.
+  if (!settings.spy || !settings.spyBackgroundSync) return;
   const tick = async () => {
     for (const c of state.chats) {
       if (state.current === c.id) continue; // открытый чат обновляется сам
@@ -71,20 +70,6 @@ export function warmChatCache() {
 export function forgetChatCache(chatId = null) {
   if (!auth.data) return;
   (chatId ? clearChat(accountId(), chatId) : clearAll(accountId())).catch(() => {});
-}
-
-function syncSpyTails() {
-  const now = Date.now();
-  const due = state.chats.filter(c => now - (spySyncedAt.get(c.id) || 0) > 60_000);
-  due.forEach(c => spySyncedAt.set(c.id, now));
-  Promise.allSettled(due.map(c => syncChat(c.id))).then(results => {
-    results.forEach((result, i) => {
-      if (result.status === 'rejected') {
-        spySyncedAt.delete(due[i].id);
-        console.warn('spy tail sync', due[i].id, result.reason);
-      }
-    });
-  }).catch(e => console.warn('spy tails', e));
 }
 
 // Последние сообщения чата (подхватывает и новые, и правки, и надгробия)
@@ -227,9 +212,11 @@ function onEvent({ type, payload: p }) {
         const key = `${p.chatId}:${p.messageId}`;
         (async () => {
           await spyPending.get(key)?.catch(() => {});
-          const cached = settings.spyAutoSnapshot ? (state.msgs.get(p.chatId) || []).find(m => m.id === p.messageId) : null;
+          // Базовый режим: берём то, что пришло в событии, или локальную копию.
+          // Это работает всегда, без фонового опроса неоткрытых чатов.
+          const cached = (state.msgs.get(p.chatId) || []).find(m => m.id === p.messageId) || null;
           const snapshot = p.message || p.deletedMessage || cached || (p.body || p.attachments ? { ...p, id: p.messageId } : null);
-          const options = { deletedAt: p.deletedAt, source: 'event', skipCache: !settings.spyAutoSnapshot };
+          const options = { deletedAt: p.deletedAt, source: 'event' };
           if (snapshot) await archiveDeleted(p.chatId, snapshot, options);
           else await archiveDeletedById(p.chatId, p.messageId, null, options);
         })().catch(e => console.warn('spy archive', e));
@@ -283,8 +270,7 @@ export function start() {
   // До открытия чаты/сообщения фоново не запрашиваем.
   if (isGhost()) startPoll();
   else connect();
-  warmChatCache();     // внутри — проверка settings.spy
-  if (settings.spy) syncSpyTails();
+  warmChatCache();     // внутри — проверка spy + spyBackgroundSync
 }
 
 let refreshing = null;
@@ -298,10 +284,8 @@ export const nextPollIn = () => Math.max(0, Math.round((lastTick + Math.max(5, s
 
 bus.on('settings', (next, previous) => {
   if (!auth.data) return;
-  if (previous?.spy !== next?.spy) {
-    spySyncedAt.clear();
-    warmChatCache();               // выключили — останавливаем интервал, включили — запускаем
-    if (next.spy) syncSpyTails();
+  if (previous?.spy !== next?.spy || previous?.spyBackgroundSync !== next?.spyBackgroundSync) {
+    warmChatCache();               // обычный режим — без фонового опроса
   }
   if (previous?.ghost !== next?.ghost || previous?.pollSec !== next?.pollSec) start();
   if (previous?.spySyncSec !== next?.spySyncSec) warmChatCache();
