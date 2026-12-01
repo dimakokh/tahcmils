@@ -1,15 +1,15 @@
 import { api, auth } from '../api.js?v=26';
 import { h, fmtTime, fmtDay, uid, bus, toast, copyText } from '../utils.js?v=26';
 import { state, getMsgs, upsert, removeMsg, chatTitle, isSaved } from '../state.js?v=26';
-import { loadChats, syncChat, loadCachedChat, forgetChatCache, markRead, sendTyping, isGhost, nextPollIn, refreshNow } from '../live.js?v=32';
-import { settings, saveSettings } from '../settings.js?v=32';
+import { loadChats, syncChat, loadCachedChat, forgetChatCache, markRead, sendTyping, isGhost, nextPollIn, refreshNow } from '../live.js?v=33';
+import { settings, saveSettings } from '../settings.js?v=33';
 import { markLocal, localUnread, isLocalRead } from '../localread.js?v=26';
 import { go, url } from '../router2.js?v=26';
 import { icon, iconButton } from '../icons.js?v=26';
-import { avatar, contextMenu, confirmBox, modal, ibtn } from '../ui.js?v=32';
-import { renderMessage } from '../components/message.js?v=32';
+import { avatar, contextMenu, confirmBox, modal, ibtn } from '../ui.js?v=33';
+import { renderMessage } from '../components/message.js?v=33';
 import { giftModal, pollModal, scheduleModal, scheduledModal, searchModal, pinsModal, groupInfo, newGroupModal, joinByLink } from '../components/modals.js?v=26';
-import { listArchived, deleteArchived, clearArchived, clearSpyCache, archiveClearedChat, spyMediaUrl, archiveDeleted, rememberMessage } from '../spy.js?v=32';
+import { listArchived, deleteArchived, clearArchived, clearSpyCache, archiveClearedChat, spyMediaUrl, archiveDeleted, rememberMessage } from '../spy.js?v=33';
 
 const TTLS = [[0, 'выкл'], [60, '1 мин'], [3600, '1 ч'], [86400, '1 день'], [604800, '1 нед']];
 const clockTime = iso => new Date(iso).toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' });
@@ -179,12 +179,19 @@ export function mount(root, ctx) {
           const remove = h('button', { class: 'ibtn spy-record-delete', title: 'Удалить из архива', onclick: async () => {
             try { await deleteArchived(record.key); await draw(); } catch (e) { toast(e.message); }
           } }, icon('trash', 17));
-          return h('article', { class: 'spy-record' },
+          const card = h('article', { class: 'spy-record' },
             h('div', { class: 'spy-record-head' }, h('b', {}, sender), h('time', { class: 'muted small' }, fmtTime(record.deletedAt)), remove),
             h('div', { class: 'spy-record-meta muted small' }, `${record.chatTitle || chatTitle(c)} · ${m?.seq != null ? `seq ${m.seq} · ` : ''}${m?.createdAt ? fmtTime(m.createdAt) : 'сообщение уже удалено до входа'}`),
             m?.body ? h('div', { class: 'spy-record-body' }, m.body) : null,
             media,
             !m?.body && !(m?.attachments || []).length ? h('div', { class: 'muted small' }, `Нет доступного снимка сообщения · ${record.source}`) : null);
+          card.addEventListener('contextmenu', e => { e.preventDefault(); archivedMenu(record, e); });
+          card.addEventListener('click', e => {
+            if (e.button !== 0 || window.getSelection()?.toString()) return;
+            if (e.target.closest('button, a, input, video, audio')) return;
+            archivedMenu(record, e);
+          });
+          return card;
         }) : [h('div', { class: 'muted pad' }, 'Пока нет удалённых сообщений') ]));
       } catch (e) { list.replaceChildren(h('div', { class: 'muted pad' }, `Не удалось открыть локальный архив: ${e.message}`)); }
     }
@@ -229,7 +236,8 @@ export function mount(root, ctx) {
         bubble.append(h('div', { class: 'archived-attachment' }, icon('attach', 14), a.meta?.filename || a.kind || 'Вложение', a.spyMediaError ? ` · ${a.spyMediaError}` : ' · локальной копии нет'));
       }
     }
-    bubble.append(h('div', { class: 'meta inline archived-meta' }, icon('spyTrash', 13), h('span', {}, fmtTime(m.createdAt || record.deletedAt)), h('span', {}, `удалено ${fmtTime(record.deletedAt)}`)));
+    // Время удаления показываем только в меню действий, чтобы не дублировать подпись в ленте.
+    bubble.append(h('div', { class: 'meta inline archived-meta' }, icon('spyTrash', 13), h('span', {}, fmtTime(m.createdAt || record.deletedAt))));
     row.append(bubble, h('button', { class: 'mbtn', title: 'Действия', onclick: e => archivedMenu(record, e) }, icon('more', 18)));
     row.addEventListener('contextmenu', e => { e.preventDefault(); archivedMenu(record, e); });
     row.addEventListener('click', e => {
