@@ -1,15 +1,15 @@
 import { api, auth } from '../api.js?v=26';
 import { h, fmtTime, fmtDay, uid, bus, toast, copyText } from '../utils.js?v=26';
 import { state, getMsgs, upsert, removeMsg, chatTitle, isSaved } from '../state.js?v=26';
-import { loadChats, syncChat, loadCachedChat, forgetChatCache, markRead, sendTyping, isGhost, nextPollIn, refreshNow } from '../live.js?v=33';
-import { settings, saveSettings } from '../settings.js?v=33';
+import { loadChats, syncChat, loadCachedChat, forgetChatCache, markRead, sendTyping, isGhost, nextPollIn, refreshNow } from '../live.js?v=35';
+import { settings, saveSettings } from '../settings.js?v=35';
 import { markLocal, localUnread, isLocalRead } from '../localread.js?v=26';
 import { go, url } from '../router2.js?v=26';
 import { icon, iconButton } from '../icons.js?v=26';
-import { avatar, contextMenu, confirmBox, modal, ibtn } from '../ui.js?v=33';
-import { renderMessage } from '../components/message.js?v=33';
+import { avatar, contextMenu, confirmBox, modal, ibtn } from '../ui.js?v=35';
+import { renderMessage } from '../components/message.js?v=35';
 import { giftModal, pollModal, scheduleModal, scheduledModal, searchModal, pinsModal, groupInfo, newGroupModal, joinByLink } from '../components/modals.js?v=26';
-import { listArchived, deleteArchived, clearArchived, clearSpyCache, archiveClearedChat, spyMediaUrl, archiveDeleted, rememberMessage } from '../spy.js?v=33';
+import { listArchived, deleteArchived, clearArchived, clearSpyCache, archiveClearedChat, spyMediaUrl, archiveDeleted, rememberMessage } from '../spy.js?v=35';
 
 const TTLS = [[0, 'выкл'], [60, '1 мин'], [3600, '1 ч'], [86400, '1 день'], [604800, '1 нед']];
 const clockTime = iso => new Date(iso).toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' });
@@ -186,11 +186,6 @@ export function mount(root, ctx) {
             media,
             !m?.body && !(m?.attachments || []).length ? h('div', { class: 'muted small' }, `Нет доступного снимка сообщения · ${record.source}`) : null);
           card.addEventListener('contextmenu', e => { e.preventDefault(); archivedMenu(record, e); });
-          card.addEventListener('click', e => {
-            if (e.button !== 0 || window.getSelection()?.toString()) return;
-            if (e.target.closest('button, a, input, video, audio')) return;
-            archivedMenu(record, e);
-          });
           return card;
         }) : [h('div', { class: 'muted pad' }, 'Пока нет удалённых сообщений') ]));
       } catch (e) { list.replaceChildren(h('div', { class: 'muted pad' }, `Не удалось открыть локальный архив: ${e.message}`)); }
@@ -240,11 +235,6 @@ export function mount(root, ctx) {
     bubble.append(h('div', { class: 'meta inline archived-meta' }, icon('spyTrash', 13), h('span', {}, fmtTime(m.createdAt || record.deletedAt))));
     row.append(bubble, h('button', { class: 'mbtn', title: 'Действия', onclick: e => archivedMenu(record, e) }, icon('more', 18)));
     row.addEventListener('contextmenu', e => { e.preventDefault(); archivedMenu(record, e); });
-    row.addEventListener('click', e => {
-      if (e.button !== 0 || window.getSelection()?.toString()) return;
-      if (e.target.closest('button, a, input, video, audio')) return;
-      archivedMenu(record, e);
-    });
     return row;
   }
 
@@ -305,11 +295,34 @@ export function mount(root, ctx) {
     }
   };
 
+  // Держим вид по конкретному сообщению: при синхронизации/archived-вставках
+  // пиксельный scrollTop сдвигает ленту, даже если число осталось прежним.
+  function captureScroll() {
+    const top = msgsEl.scrollTop;
+    const nearBottom = msgsEl.scrollHeight - top - msgsEl.clientHeight < 140;
+    const boxTop = msgsEl.getBoundingClientRect().top;
+    const anchor = [...msgsEl.querySelectorAll('.row[data-id]')]
+      .find(el => el.getBoundingClientRect().bottom > boxTop + 2);
+    return { top, nearBottom, id: anchor?.dataset.id || null,
+      offset: anchor ? anchor.getBoundingClientRect().top - boxTop : 0 };
+  }
+
+  function restoreScroll(snap, forceBottom = false) {
+    if (forceBottom || snap.nearBottom) { msgsEl.scrollTop = msgsEl.scrollHeight; return; }
+    if (snap.id) {
+      const el = [...msgsEl.querySelectorAll('.row[data-id]')].find(node => node.dataset.id === snap.id);
+      if (el) {
+        msgsEl.scrollTop += el.getBoundingClientRect().top - msgsEl.getBoundingClientRect().top - snap.offset;
+        return;
+      }
+    }
+    msgsEl.scrollTop = snap.top;
+  }
+
   function renderMsgs(forceBottom = false, relayout = true) {
     const c = chat(); if (!c) return;
     if (!chatReady) { msgsEl.replaceChildren(h('div', { class: 'sys' }, 'Загрузка переписки…')); return; }
-    const near = forceBottom || msgsEl.scrollHeight - msgsEl.scrollTop - msgsEl.clientHeight < 140;
-    const prevTop = msgsEl.scrollTop;
+    const snap = captureScroll();
     const arr = getMsgs(c.id);
     const X = { chat: c, me, byId: id => arr.find(x => x.id === id), acts };
     const nodes = []; let prev = '';
@@ -333,13 +346,11 @@ export function mount(root, ctx) {
     }
     msgsEl.replaceChildren(...nodes);
     // Синхронизация и реакции не должны выбрасывать читателя наверх ленты.
-    msgsEl.scrollTop = near ? msgsEl.scrollHeight : prevTop;
+    restoreScroll(snap, forceBottom);
     // После синхронизации новые сообщения могли попасть в viewport: отметки
     // сохраняются здесь, а значёк призрака должен обновиться в этой же отрисовке.
     if (relayout && markVisibleLocal()) {
-      const keepTop = msgsEl.scrollTop;
       renderMsgs(false, false);
-      msgsEl.scrollTop = keepTop;
       return;
     }
     const last = arr[arr.length - 1];

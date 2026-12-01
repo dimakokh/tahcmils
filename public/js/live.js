@@ -4,11 +4,11 @@
 //  прочтение и «печатает» не отправляются, всё обновляется опросом раз в N секунд (по умолчанию 30 = 0.5 мин).
 import { CONFIG } from './config.js?v=26';
 import { api, auth, logout, ensureFreshToken } from './api.js?v=26';
-import { settings } from './settings.js?v=33';
+import { settings } from './settings.js?v=35';
 import { state, upsert, removeMsg, setTyping } from './state.js?v=26';
 import { bus } from './utils.js?v=26';
-import { archiveDeleted, archiveDeletedById, archiveClearedChat, archiveMissingFromSync, rememberMessage, ignoredIds } from './spy.js?v=33';
-import { readChat, writeChat, clearChat, clearAll } from './chatcache.js?v=33';
+import { archiveDeleted, archiveDeletedById, archiveClearedChat, archiveMissingFromSync, rememberMessage, ignoredIds } from './spy.js?v=35';
+import { readChat, writeChat, clearChat, clearAll } from './chatcache.js?v=35';
 
 let ws = null, pollTimer = null, retryTimer = null, retry = 0, running = false, lastTick = 0;
 const spySyncedAt = new Map();
