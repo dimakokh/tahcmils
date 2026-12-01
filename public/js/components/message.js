@@ -2,7 +2,7 @@ import { h, fmtTime } from '../utils.js?v=26';
 import { mediaUrl } from '../api.js?v=26';
 import { giftById } from '../gifts.js?v=26';
 import { go } from '../router2.js?v=26';
-import { avatar } from '../ui.js?v=26';
+import { avatar } from '../ui.js?v=32';
 import { icon } from '../icons.js?v=26';
 import { isLocalRead } from '../localread.js?v=26';
 import { formatText } from '../format.js?v=26';
@@ -99,5 +99,10 @@ export function renderMessage(m, X) {
         m.expiresAt ? icon('clock', 12) : null, m.viewOnce ? icon('eye', 12) : null)),
     h('button', { class: 'mbtn', title: 'Действия', onclick: e => X.acts.menu(e, m) }, icon('more', 18)));
   row.addEventListener('contextmenu', e => { e.preventDefault(); X.acts.menu(e, m); });
+  row.addEventListener('click', e => {
+    if (e.button !== 0 || window.getSelection()?.toString()) return;
+    if (e.target.closest('a, button, input, textarea, .react, .quote, .poll, video, audio')) return;
+    X.acts.menu(e, m);
+  });
   return row;
 }

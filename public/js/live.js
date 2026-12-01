@@ -4,18 +4,18 @@
 //  прочтение и «печатает» не отправляются, всё обновляется опросом раз в N секунд (по умолчанию 30 = 0.5 мин).
 import { CONFIG } from './config.js?v=26';
 import { api, auth, logout, ensureFreshToken } from './api.js?v=26';
-import { settings } from './settings.js?v=26';
+import { settings } from './settings.js?v=32';
 import { state, upsert, removeMsg, setTyping } from './state.js?v=26';
 import { bus } from './utils.js?v=26';
-import { archiveDeleted, archiveDeletedById, archiveClearedChat, archiveMissingFromSync, rememberMessage, ignoredIds } from './spy.js?v=31';
-import { readChat, writeChat, clearChat, clearAll } from './chatcache.js?v=31';
+import { archiveDeleted, archiveDeletedById, archiveClearedChat, archiveMissingFromSync, rememberMessage, ignoredIds } from './spy.js?v=32';
+import { readChat, writeChat, clearChat, clearAll } from './chatcache.js?v=32';
 
 let ws = null, pollTimer = null, retryTimer = null, retry = 0, running = false, lastTick = 0;
 const spySyncedAt = new Map();
 const spyPending = new Map();
 let cacheTimer = null;
 const accountId = () => auth.data?.user?.id || 'unknown';
-const CHAT_CACHE_MS = 30_000;
+const cacheInterval = () => Math.max(10, Number(settings.spySyncSec) || 30) * 1000;
 
 export const isGhost = () => settings.ghost;
 export const mode = () => (settings.ghost ? 'ghost' : 'live');
@@ -54,7 +54,7 @@ export function warmChatCache() {
       try { await syncChat(c.id, { cacheOnly: true }); } catch {}
     }
   };
-  cacheTimer = setInterval(() => { tick().catch(() => {}); }, CHAT_CACHE_MS);
+  cacheTimer = setInterval(() => { tick().catch(() => {}); }, cacheInterval());
 }
 
 export function forgetChatCache(chatId = null) {
@@ -188,10 +188,11 @@ function onEvent({ type, payload: p }) {
         const key = `${p.chatId}:${p.messageId}`;
         (async () => {
           await spyPending.get(key)?.catch(() => {});
-          const cached = (state.msgs.get(p.chatId) || []).find(m => m.id === p.messageId);
+          const cached = settings.spyAutoSnapshot ? (state.msgs.get(p.chatId) || []).find(m => m.id === p.messageId) : null;
           const snapshot = p.message || p.deletedMessage || cached || (p.body || p.attachments ? { ...p, id: p.messageId } : null);
-          if (snapshot) await archiveDeleted(p.chatId, snapshot, { deletedAt: p.deletedAt, source: 'event' });
-          else await archiveDeletedById(p.chatId, p.messageId, null, { deletedAt: p.deletedAt, source: 'event' });
+          const options = { deletedAt: p.deletedAt, source: 'event', skipCache: !settings.spyAutoSnapshot };
+          if (snapshot) await archiveDeleted(p.chatId, snapshot, options);
+          else await archiveDeletedById(p.chatId, p.messageId, null, options);
         })().catch(e => console.warn('spy archive', e));
       }
       removeMsg(p.chatId, p.messageId); cacheChat(p.chatId).catch(() => {}); bus.emit('messages', p.chatId); reloadChatsSoon(); break;
@@ -254,4 +255,5 @@ bus.on('settings', (next, previous) => {
     if (next.spy) syncSpyTails();
   }
   if (previous?.ghost !== next?.ghost || previous?.pollSec !== next?.pollSec) start();
+  if (previous?.spySyncSec !== next?.spySyncSec) warmChatCache();
 });

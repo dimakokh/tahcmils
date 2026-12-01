@@ -2,7 +2,7 @@
 // Удалённые сообщения хранятся в отдельном store и НЕ очищаются автоматически.
 import { auth } from './api.js?v=26';
 import { CONFIG } from './config.js?v=26';
-import { settings } from './settings.js?v=26';
+import { settings } from './settings.js?v=32';
 import { bus } from './utils.js?v=26';
 import { state, chatTitle } from './state.js?v=26';
 
@@ -62,6 +62,7 @@ function db() {
 }
 
 const accountId = () => auth.data?.user?.id || 'unknown';
+const wantsMedia = () => settings.spySaveMedia !== false;
 const keyFor = (chatId, messageId) => `${accountId()}:${chatId}:${messageId}`;
 
 function request(tx, req) {
@@ -223,6 +224,8 @@ export async function rememberMessage(chatId, message, source = 'sync', { saveMe
 }
 
 async function preserveMissingMedia(attachments) {
+  // Пользователь может запретить копирование новых файлов; уже сохранённые копии не трогаем.
+  if (!wantsMedia()) return attachments;
   const missing = attachments.some(a => !a.spyBlob && !a.spyMediaError && a.storageKey && ['image', 'video', 'circle'].includes(a.kind));
   if (!missing) return attachments;
   const saved = await preserveMedia(attachments);
@@ -240,13 +243,13 @@ function mergeSnapshot(saved, incoming) {
   return out;
 }
 
-export async function archiveDeleted(chatId, message, { deletedAt = new Date().toISOString(), source = 'event' } = {}) {
+export async function archiveDeleted(chatId, message, { deletedAt = new Date().toISOString(), source = 'event', skipCache = false } = {}) {
   if (!settings.spy || !chatId || !message?.id) return false;
   if (await isIgnored(chatId, message.id)) return false;
   const key = keyFor(chatId, message.id);
   const d = await db();
   const rx = d.transaction(CACHE_STORE, 'readonly');
-  const cached = await request(rx, rx.objectStore(CACHE_STORE).get(key));
+  const cached = skipCache ? null : await request(rx, rx.objectStore(CACHE_STORE).get(key));
   const dx = d.transaction(DELETED_STORE, 'readonly');
   const existing = await request(dx, dx.objectStore(DELETED_STORE).get(key));
   const oldAttachments = existing?.message?.attachments || cached?.message?.attachments || [];
@@ -289,7 +292,7 @@ export async function archiveDeletedById(chatId, messageId, message = null, opti
   const title = chatTitle(state.chats.find(c => c.id === chatId) || { type: 'group', title: chatId });
   const d = await db();
   const tx = d.transaction([CACHE_STORE, DELETED_STORE], 'readonly');
-  const cached = await request(tx, tx.objectStore(CACHE_STORE).get(key));
+  const cached = options.skipCache ? null : await request(tx, tx.objectStore(CACHE_STORE).get(key));
   await mutateRow(DELETED_STORE, key, existing => ({
     ...(existing || {}), key, account: accountId(), chatId, messageId,
     message: existing?.message || cached?.message || null, chatTitle: existing?.chatTitle || cached?.chatTitle || title,
@@ -302,7 +305,7 @@ export async function archiveDeletedById(chatId, messageId, message = null, opti
 }
 
 export async function archiveClearedChat(chatId) {
-  if (!settings.spy || !chatId) return 0;
+  if (!settings.spy || !chatId || !settings.spyAutoSnapshot) return 0;
   const ignored = await ignoredIds(chatId);
   const d = await db();
   const readTx = d.transaction(CACHE_STORE, 'readonly');

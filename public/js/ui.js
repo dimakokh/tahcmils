@@ -39,7 +39,8 @@ export function contextMenu(e, items) {
   const off = ev => { if (!menu.contains(ev.target)) close(); };
   for (const it of items) {
     if (!it) continue;
-    if (it.row) menu.append(h('div', { class: 'menu-row' }, it.row.map(em => h('button', { onclick: () => { close(); it.onpick(em); } }, em))));
+    if (it.info) menu.append(h('div', { class: 'menu-info' + (it.ghost ? ' ghost-info' : '') }, it.info));
+    else if (it.row) menu.append(h('div', { class: 'menu-row' }, it.row.map(em => h('button', { onclick: () => { close(); it.onpick(em); } }, em))));
     else menu.append(h('button', { class: 'menu-item' + (it.danger ? ' danger' : ''), onclick: () => { close(); it.onclick(); } },
       it.icon ? h('span', { class: 'inline' }, icon(it.icon, 18), it.label) : it.label));
   }

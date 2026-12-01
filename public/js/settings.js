@@ -2,7 +2,11 @@ import { CONFIG } from './config.js?v=26';
 import { bus } from './utils.js?v=26';
 
 const KEY = 'tm_settings';
-const def = { ghost: false, spy: false, localRead: true, pollSec: CONFIG.GHOST_DEFAULT_POLL_SEC, theme: 'auto', accent: '#5b6cff', scale: 'large' };
+const def = {
+  ghost: false, spy: false, localRead: true, pollSec: CONFIG.GHOST_DEFAULT_POLL_SEC,
+  spyDeletedBadge: false, spyGhostBadge: false, spySaveMedia: true, spyAutoSnapshot: true, spySyncSec: 30,
+  theme: 'auto', accent: '#5b6cff', scale: 'large'
+};
 export const settings = { ...def, ...JSON.parse(localStorage.getItem(KEY) || '{}') };
 
 export function applyTheme() {

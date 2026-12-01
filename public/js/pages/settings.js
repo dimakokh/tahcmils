@@ -1,8 +1,8 @@
 import { api, auth, logout } from '../api.js?v=26';
 import { CONFIG } from '../config.js?v=26';
-import { settings, saveSettings } from '../settings.js?v=26';
+import { settings, saveSettings } from '../settings.js?v=32';
 import { h, fmtTime, toast } from '../utils.js?v=26';
-import { avatar, modal } from '../ui.js?v=26';
+import { avatar, modal } from '../ui.js?v=32';
 import { icon } from '../icons.js?v=26';
 
 const WHO = [['everybody', 'Все'], ['contacts', 'Контакты'], ['nobody', 'Никто']];
@@ -36,6 +36,11 @@ export function mount(root) {
 
   const ghost = h('input', { type: 'checkbox', checked: settings.ghost, onchange: e => saveSettings({ ghost: e.target.checked }) });
   const spy = h('input', { type: 'checkbox', checked: settings.spy, onchange: e => saveSettings({ spy: e.target.checked }) });
+  const spyDeletedBadge = h('input', { type: 'checkbox', checked: settings.spyDeletedBadge, onchange: e => saveSettings({ spyDeletedBadge: e.target.checked }) });
+  const spyGhostBadge = h('input', { type: 'checkbox', checked: settings.spyGhostBadge, onchange: e => saveSettings({ spyGhostBadge: e.target.checked }) });
+  const spySaveMedia = h('input', { type: 'checkbox', checked: settings.spySaveMedia, onchange: e => saveSettings({ spySaveMedia: e.target.checked }) });
+  const spyAutoSnapshot = h('input', { type: 'checkbox', checked: settings.spyAutoSnapshot, onchange: e => saveSettings({ spyAutoSnapshot: e.target.checked }) });
+  const spySync = h('input', { type: 'number', min: 10, max: 300, value: settings.spySyncSec || 30, style: 'width:90px', onchange: e => saveSettings({ spySyncSec: Math.min(300, Math.max(10, +e.target.value || 30)) }) });
   const localRead = h('input', { type: 'checkbox', checked: settings.localRead, onchange: e => saveSettings({ localRead: e.target.checked }) });
   const poll = h('input', { type: 'number', min: 10, max: 300, value: settings.pollSec, style: 'width:90px', onchange: e => saveSettings({ pollSec: Math.min(300, Math.max(10, +e.target.value || 30)) }) });
   const ACCENTS = ['#5b6cff', '#e5484d', '#2fa56a', '#f5a623', '#8b5cf6', '#06b6d4'];
@@ -97,8 +102,13 @@ export function mount(root) {
   root.append(h('div', { class: 'page' }, h('div', { class: 'page-in' }, head,
     h('div', { class: 'set-grid' },
       ghostCard,
-      section('trash', 'Шпион', 'Локально сохраняет последние доступные сообщения и копии фото/видео, чтобы оставить снимок при удалении. До 20 МБ на файл, 150 МБ медиа и 1000 временных записей; удалённый архив хранится отдельно и доступен только в этом браузере.',
-        row('Включить шпиона', null, spy)),
+      section('trash', 'Шпион', 'Локально сохраняет последние сообщения и снимки удалённых, чтобы восстановить текст после перезахода. Удалённый архив хранится отдельно и доступен только в этом браузере.',
+        row('Включить шпиона', null, spy),
+        row('Метка «удалено»', 'Показывать в действиях сообщения значение времени отправки и удаления (включается отдельно)', spyDeletedBadge),
+        row('Метка призрака', '«Отметка о прочтении не отправлена» в действиях сообщения', spyGhostBadge),
+        row('Фоновая синхронизация', 'Секунд между обновлениями кэша неоткрытых чатов', spySync),
+        row('Сохранять медиа', 'Копировать фото, видео и кружки в локальный архив. До 20 МБ на файл и 150 МБ в сумме', spySaveMedia),
+        row('Снимок перед удалением', 'Дополнительно сохранять всю текущую ленту перед удалением сообщения или очисткой чата', spyAutoSnapshot)),
       designCard,
       section('shield', 'Приватность аккаунта', 'Кто видит ваши данные.', privBox),
       section('users', 'Заблокированные', null, blocked),

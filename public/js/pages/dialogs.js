@@ -1,17 +1,18 @@
 import { api, auth } from '../api.js?v=26';
 import { h, fmtTime, fmtDay, uid, bus, toast, copyText } from '../utils.js?v=26';
 import { state, getMsgs, upsert, removeMsg, chatTitle, isSaved } from '../state.js?v=26';
-import { loadChats, syncChat, loadCachedChat, forgetChatCache, markRead, sendTyping, isGhost, nextPollIn, refreshNow } from '../live.js?v=26';
-import { settings, saveSettings } from '../settings.js?v=26';
-import { markLocal, localUnread } from '../localread.js?v=26';
+import { loadChats, syncChat, loadCachedChat, forgetChatCache, markRead, sendTyping, isGhost, nextPollIn, refreshNow } from '../live.js?v=32';
+import { settings, saveSettings } from '../settings.js?v=32';
+import { markLocal, localUnread, isLocalRead } from '../localread.js?v=26';
 import { go, url } from '../router2.js?v=26';
 import { icon, iconButton } from '../icons.js?v=26';
-import { avatar, contextMenu, confirmBox, modal, ibtn } from '../ui.js?v=26';
-import { renderMessage } from '../components/message.js?v=26';
+import { avatar, contextMenu, confirmBox, modal, ibtn } from '../ui.js?v=32';
+import { renderMessage } from '../components/message.js?v=32';
 import { giftModal, pollModal, scheduleModal, scheduledModal, searchModal, pinsModal, groupInfo, newGroupModal, joinByLink } from '../components/modals.js?v=26';
-import { listArchived, deleteArchived, clearArchived, clearSpyCache, archiveClearedChat, spyMediaUrl, archiveDeleted, rememberMessage } from '../spy.js?v=31';
+import { listArchived, deleteArchived, clearArchived, clearSpyCache, archiveClearedChat, spyMediaUrl, archiveDeleted, rememberMessage } from '../spy.js?v=32';
 
 const TTLS = [[0, 'выкл'], [60, '1 мин'], [3600, '1 ч'], [86400, '1 день'], [604800, '1 нед']];
+const clockTime = iso => new Date(iso).toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' });
 
 export function mount(root, ctx) {
   const me = auth.data.user;
@@ -98,6 +99,22 @@ export function mount(root, ctx) {
     ghostText.textContent = settings.ghost ? `Призрак · обновление через ${nextPollIn()} с` : '';
   }
 
+  function ghostInfoItem(m) {
+    const c = chat();
+    if (!settings.spyGhostBadge || !c || c.type !== 'dm' || m?.senderId === me.id) return null;
+    if (!isLocalRead(c.id, m.seq) || (c.lastReadSeq || 0) >= m.seq) return null;
+    const time = m.createdAt ? ` · ${clockTime(m.createdAt)}` : '';
+    return { ghost: true, info: h('span', { class: 'inline' }, icon('ghost', 14), `Отметка о прочтении не отправлена${time}`) };
+  }
+
+  function deletedInfoItem(record) {
+    if (!settings.spyDeletedBadge || !record?.message) return null;
+    const m = record.message;
+    const sent = m.createdAt ? `Отправлено ${clockTime(m.createdAt)}` : 'Время отправки неизвестно';
+    const removed = record.deletedAt ? `Удалено ${clockTime(record.deletedAt)}` : 'Удалено';
+    return { info: h('span', { class: 'inline' }, icon('spyTrash', 14), `${sent} · ${removed}`) };
+  }
+
   // ---------- шапка ----------
   function statusText(c) {
     const typ = state.typing.get(c.id);
@@ -181,6 +198,19 @@ export function mount(root, ctx) {
     if (state.current === chatId && spyRecordsChat === chatId) renderMsgs();
   }
 
+  function archivedMenu(record, e) {
+    const m = record.message || {};
+    contextMenu(e, [
+      deletedInfoItem(record),
+      ghostInfoItem(m),
+      m.body ? { icon: 'copy', label: 'Копировать', onclick: () => copyText(m.body) } : null,
+      { icon: 'trash', label: 'Удалить из архива', danger: true, onclick: async () => {
+        if (!await confirmBox('Удалить запись из локального архива? Она больше не вернётся.', 'Удалить', true)) return;
+        try { await deleteArchived(record.key); toast('Запись удалена из архива'); } catch (er) { toast(er.message); }
+      } }
+    ]);
+  }
+
   function archivedMessage(record, X) {
     const m = record.message;
     const mine = m.senderId === me.id;
@@ -200,7 +230,13 @@ export function mount(root, ctx) {
       }
     }
     bubble.append(h('div', { class: 'meta inline archived-meta' }, icon('spyTrash', 13), h('span', {}, fmtTime(m.createdAt || record.deletedAt)), h('span', {}, `удалено ${fmtTime(record.deletedAt)}`)));
-    row.append(bubble);
+    row.append(bubble, h('button', { class: 'mbtn', title: 'Действия', onclick: e => archivedMenu(record, e) }, icon('more', 18)));
+    row.addEventListener('contextmenu', e => { e.preventDefault(); archivedMenu(record, e); });
+    row.addEventListener('click', e => {
+      if (e.button !== 0 || window.getSelection()?.toString()) return;
+      if (e.target.closest('button, a, input, video, audio')) return;
+      archivedMenu(record, e);
+    });
     return row;
   }
 
@@ -227,7 +263,7 @@ export function mount(root, ctx) {
       { label: 'Очистить у себя', danger: true, onclick: async () => {
         if (!await confirmBox('Очистить историю только у вас?', 'Очистить', true)) return;
         try {
-          if (settings.spy) for (const m of getMsgs(c.id)) await rememberMessage(c.id, m, 'before-clear', { saveMedia: true });
+          if (settings.spy && settings.spyAutoSnapshot) for (const m of getMsgs(c.id)) await rememberMessage(c.id, m, 'before-clear', { saveMedia: true });
           await api('POST', `/chats/${c.id}/clear`, { forEveryone: false });
           if (settings.spy) await archiveClearedChat(c.id);
           state.msgs.delete(c.id); forgetChatCache(c.id); chatReady = true; renderMsgs(true); loadChats();
@@ -261,10 +297,11 @@ export function mount(root, ctx) {
     }
   };
 
-  function renderMsgs(forceBottom = false) {
+  function renderMsgs(forceBottom = false, relayout = true) {
     const c = chat(); if (!c) return;
     if (!chatReady) { msgsEl.replaceChildren(h('div', { class: 'sys' }, 'Загрузка переписки…')); return; }
     const near = forceBottom || msgsEl.scrollHeight - msgsEl.scrollTop - msgsEl.clientHeight < 140;
+    const prevTop = msgsEl.scrollTop;
     const arr = getMsgs(c.id);
     const X = { chat: c, me, byId: id => arr.find(x => x.id === id), acts };
     const nodes = []; let prev = '';
@@ -287,8 +324,16 @@ export function mount(root, ctx) {
       }
     }
     msgsEl.replaceChildren(...nodes);
-    if (near) msgsEl.scrollTop = msgsEl.scrollHeight;
-    markVisibleLocal();
+    // Синхронизация и реакции не должны выбрасывать читателя наверх ленты.
+    msgsEl.scrollTop = near ? msgsEl.scrollHeight : prevTop;
+    // После синхронизации новые сообщения могли попасть в viewport: отметки
+    // сохраняются здесь, а значёк призрака должен обновиться в этой же отрисовке.
+    if (relayout && markVisibleLocal()) {
+      const keepTop = msgsEl.scrollTop;
+      renderMsgs(false, false);
+      msgsEl.scrollTop = keepTop;
+      return;
+    }
     const last = arr[arr.length - 1];
     if (last && !document.hidden) {
       if (!isGhost() && last.seq > (readSent[c.id] ?? c.lastReadSeq)) {
@@ -312,7 +357,9 @@ export function mount(root, ctx) {
       .map(el => arr.find(m => m.id === el.dataset.id))
       .filter(m => m && !m.isSystem && m.senderId !== me.id)
       .map(m => m.seq);
-    if (markLocal(c.id, visible)) renderList();
+    const changed = markLocal(c.id, visible);
+    if (changed) renderList();
+    return changed;
   }
   msgsEl.addEventListener('scroll', () => {
     if (localReadFrame) return;
@@ -352,6 +399,8 @@ export function mount(root, ctx) {
     const pinned = (c.pinnedMessages || []).some(p => p.id === m.id);
     const recog = (m.attachments || []).some(a => ['audio', 'circle', 'image'].includes(a.kind));
     contextMenu(e, [
+      deletedInfoItem(spyRecords.find(r => r.messageId === m.id)),
+      ghostInfoItem(m),
       { row: ['👍', '❤️', '😂', '🔥', '😮', '😢'], onpick: em => acts.react(m, em) },
       { icon: 'reply', label: 'Ответить', onclick: () => { editing = null; replyTo = m; renderNote(); input.focus(); } },
       m.body && !m.giftId ? { icon: 'copy', label: 'Копировать', onclick: () => copyText(m.body) } : null,
@@ -371,7 +420,7 @@ export function mount(root, ctx) {
   async function del(m) {
     if (!await confirmBox('Удалить сообщение у всех?', 'Удалить', true)) return;
     try {
-      if (settings.spy) await rememberMessage(m.chatId, m, 'before-delete', { saveMedia: true });
+      if (settings.spy && settings.spyAutoSnapshot) await rememberMessage(m.chatId, m, 'before-delete', { saveMedia: true });
       await api('DELETE', `/chats/${m.chatId}/messages/${m.id}`);
       if (settings.spy) await archiveDeleted(m.chatId, m, { source: 'self-delete' });
       removeMsg(m.chatId, m.id); renderMsgs(); loadChats();
@@ -470,11 +519,11 @@ export function mount(root, ctx) {
     finally { syncing--; renderSyncing(); }
   }
 
-  offs.push(bus.on('chats', () => { renderList(); renderHead(); }));
+  offs.push(bus.on('chats', () => { renderList(); renderHead(); renderMsgs(); }));
   offs.push(bus.on('messages', id => { if (id === state.current) renderMsgs(); }));
   offs.push(bus.on('typing', renderHead));
   offs.push(bus.on('settings', next => {
-    renderGhostUi(); renderList(); renderHead();
+    renderGhostUi(); renderList(); renderHead(); renderMsgs();
     const c = chat();
     if (c && next.spy && spyRecordsChat !== c.id) loadSpyRecords(c.id);
     else if (!next.spy) { spyRecords = []; spyRecordsChat = c?.id || null; renderMsgs(); }
