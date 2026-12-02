@@ -93,6 +93,16 @@ API по умолчанию: `https://tahcmils.wisp.uno/api`
 
 Для `/web/*` сервер отдаёт `index.html` как SPA-фолбэк.
 
+`GET /__health` возвращает `{"ok":true,"port":…,"target":…,"commit":"<sha>","features":["anonop"]}` — по `commit` и `features` видно, какая версия `server.js` реально запущена.
+
+### Автообновление на хостинге
+
+Если панель умеет запускать shell-команду, перед стартом можно подтягивать свежий код с GitHub:
+
+    cd /home/container; git config --global --add safe.directory /home/container 2>/dev/null; if [ -d .git ]; then git fetch origin main --quiet || true; L=$(git rev-parse HEAD 2>/dev/null); R=$(git rev-parse origin/main 2>/dev/null); if [ -n "$L" ] && [ -n "$R" ] && [ "$L" != "$R" ]; then git reset --hard origin/main || true; fi; echo "git: $(git log -1 --oneline 2>&1)"; else echo "git: no repo, syncing"; rm -rf /tmp/tahc-src; git clone --depth 1 https://github.com/dimakokh/tahcmils.git /tmp/tahc-src && cp -f /tmp/tahc-src/server.js . && cp -rf /tmp/tahc-src/public .; fi; exec /usr/local/bin/node /home/container/server.js
+
+`exec` обязателен, иначе панель посчитает контейнер завершённым. Зависимостей у проекта нет, поэтому `npm install` не нужен.
+
 Можно раздавать только `public/` на статическом хостинге, но тогда API всё равно нужен прокси, потому что у slimchat.me нет CORS.
 
 ## Cloudflare

@@ -3,7 +3,7 @@ import net from 'node:net';
 import tls from 'node:tls';
 import { spawn } from 'node:child_process';
 import { createReadStream } from 'node:fs';
-import { stat } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
 import { extname, join, resolve, sep } from 'node:path';
 import { Readable } from 'node:stream';
@@ -17,6 +17,7 @@ const MAIL_RESERVED = new Set(['admin', 'root', 'fuck', 'webmaster', 'idiot', 's
 const POPULAR_MAIL = /(^|@)(gmail\.com|googlemail\.com|outlook\.com|hotmail\.com|live\.com|msn\.com|yahoo\.com|icloud\.com|proton\.me|protonmail\.com)$/i;
 const MAIL_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
 let curlUnavailable = false;
+const FEATURES = ['anonop'];
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -338,12 +339,31 @@ async function serveStatic(req, res, url) {
   createReadStream(filePath).pipe(res);
 }
 
+async function gitCommit() {
+  try {
+    const dir = resolve(process.env.GIT_DIR || '.git');
+    const head = (await readFile(join(dir, 'HEAD'), 'utf8')).trim();
+    if (head.startsWith('ref: ')) {
+      const ref = head.slice(5).trim();
+      const direct = await readFile(join(dir, ref), 'utf8').catch(() => '');
+      if (direct.trim()) return direct.trim().slice(0, 7);
+      const packed = await readFile(join(dir, 'packed-refs'), 'utf8').catch(() => '');
+      const hit = packed.split('\n').find((line) => line.trim().endsWith(' ' + ref));
+      if (hit) return hit.trim().split(/\s+/)[0].slice(0, 7);
+      return null;
+    }
+    return head.slice(0, 7) || null;
+  } catch {
+    return null;
+  }
+}
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
 
   if (url.pathname === '/__health') {
     res.writeHead(200, { 'Content-Type': 'application/json', ...CORS });
-    return res.end(JSON.stringify({ ok: true, port: PORT, target: TARGET }));
+    return res.end(JSON.stringify({ ok: true, port: PORT, target: TARGET, commit: await gitCommit(), features: FEATURES }));
   }
 
   if (url.pathname.startsWith('/api/') && url.searchParams.has('anonop')) {
