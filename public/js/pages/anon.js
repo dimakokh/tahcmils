@@ -1,10 +1,10 @@
-import { api, auth } from '../api.js?v=56';
-import { CONFIG } from '../config.js?v=56';
-import { h, bus, copyText } from '../utils.js?v=56';
-import { icon } from '../icons.js?v=56';
-import { endAddAccount, isAddMode } from '../accounts.js?v=56';
-import { go, url } from '../router2.js?v=56';
-import { anonFetch, anonUsername, ANON_NAME } from '../anon.js?v=56';
+import { api, auth } from '../api.js?v=57';
+import { CONFIG } from '../config.js?v=57';
+import { h, bus, copyText } from '../utils.js?v=57';
+import { icon } from '../icons.js?v=57';
+import { endAddAccount, isAddMode } from '../accounts.js?v=57';
+import { go, url } from '../router2.js?v=57';
+import { anonFetch, anonUsername, ANON_NAME } from '../anon.js?v=57';
 
 const PERKS = [
   ['ghost', 'Аватар-призрак и ник MilsAnon — узнаваемо и не похоже на личный аккаунт.'],
@@ -78,20 +78,20 @@ export function mount(root) {
   const intro = () => render(
     h('p', { class: 'muted' }, 'MilsAnon — быстрый анонимный аккаунт без вашей почты и пароля. Подходит, когда не хочется светить личный адрес: вы получаете готовый ник, аватар-призрака и сразу попадаете в чаты.'),
     h('div', { class: 'anon-perks' }, PERKS.map(([ic, text]) => h('div', { class: 'anon-perk' }, icon(ic, 20), h('span', {}, text)))),
-    h('p', { class: 'anon-note' }, icon('shield', 18), 'Код — это 6-значный второй фактор. Приложение само читает его из публичного ящика 22.do, но этот ящик может открыть любой, кто знает адрес. Не храните там ничего важного.'),
+    h('p', { class: 'anon-note' }, icon('shield', 18), 'Код — это 6-значный второй фактор. Приложение читает его из публичного ящика mail.tm — любой, кто знает адрес, может открыть его. Не храните там ничего важного.'),
     h('button', { class: 'btn primary anon-cta', onclick: () => run(start) }, icon('ghost', 18), 'Продолжить'));
 
   async function waitCode() {
-    addLog('Ждём письмо с 6-значным кодом в 22.do…');
+    addLog('Ждём письмо с 6-значным кодом в почте mail.tm…');
     let lastime = 0;
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 12; i++) {
       const got = await anonFetch('read', { email: mail.email, token: mail.token, uuid: mail.uuid, lastime });
       if (got.code) return got.code;
       lastime = Number(got.time) || lastime;
       if (i === 3) addLog('Письмо пока не пришло, продолжаем ждать…');
-      if (i < 9) await new Promise(resolve => setTimeout(resolve, 3000));
+      if (i < 11) await new Promise(resolve => setTimeout(resolve, 8000));
     }
-    throw new Error('Код не пришёл за 30 секунд. Нажмите «Продолжить», чтобы попробовать с новой почтой.');
+    throw new Error('Код не пришёл за 100 секунд. Нажмите «Продолжить», чтобы попробовать с новой почтой.');
   }
 
   async function register(inviteCode) {

@@ -9,15 +9,10 @@ import { extname, join, resolve, sep } from 'node:path';
 import { Readable } from 'node:stream';
 
 const TARGET = (process.env.TARGET || 'https://slimchat.me').replace(/\/+$/, '');
-const MAIL_BASE = (process.env.MAIL_BASE || 'https://22.do').replace(/\/+$/, '');
+const MAIL_BASE = (process.env.MAIL_BASE || 'https://api.mail.tm').replace(/\/+$/, '');
 const PORT = Number(process.env.SERVER_PORT || process.env.PORT || 17471);
 const ROOT = resolve(process.env.PUBLIC_DIR || './public');
-const MAIL_DOMAINS = ['colabeta.com', 'linshiyou.com', 'youxiang.dev', 'colaname.com', 'usdtbeta.com', 'tnbeta.com'];
-const MAIL_RESERVED = new Set(['admin', 'root', 'fuck', 'webmaster', 'idiot', 'support', 'mail', 'postmaster', 'www', 'master', 'about', 'noreply']);
-const POPULAR_MAIL = /(^|@)(gmail\.com|googlemail\.com|outlook\.com|hotmail\.com|live\.com|msn\.com|yahoo\.com|icloud\.com|proton\.me|protonmail\.com)$/i;
-const MAIL_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
-let curlUnavailable = false;
-const FEATURES = ['anonop'];
+const FEATURES = ['anonop', 'mailtm'];
 const ANON_CREATE = new Set(['c', 'new', 'mk', 'm1', 'create', 'mailbox', 'inbox']);
 const ANON_READ = new Set(['r', 'read', 'rd', 'r1', 'code', 'otp']);
 
@@ -80,30 +75,30 @@ async function readJson(req) {
   return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
 }
 
-function curlRequest(method, path, body, token, accept) {
+let mailDomainsCache = { list: [], at: 0 };
+let curlBroken = false;
+
+function curlMail(method, path, body, token) {
   return new Promise((resolve, reject) => {
     const args = [
-      '-sS', '-L', '--max-time', '25',
+      '-sS', '--max-time', '30',
       '-X', method,
-      '-A', MAIL_UA,
-      '-H', 'Origin: https://22.do',
-      '-H', 'Referer: https://22.do/ru/inbox',
-      '-H', 'Accept: ' + (accept || 'application/json, text/plain, */*'),
-      '-w', '\n__HTTP_STATUS__:%{http_code}'
+      '-H', 'Accept: application/json',
+      '-H', 'Content-Type: application/json',
     ];
-    if (body !== undefined) args.push('-H', 'Content-Type: application/json', '--data-binary', '@-');
     if (token) args.push('-H', 'Authorization: Bearer ' + token);
-    args.push(MAIL_BASE + path);
+    if (method !== 'GET' && method !== 'HEAD') args.push('--data-binary', '@-');
+    args.push('-w', '\n__STATUS__:%{http_code}', MAIL_BASE + path);
     const child = spawn('curl', args, { windowsHide: true });
     let out = '', err = '';
-    const fail = e => { child.kill(); reject(e); };
+    const fail = (e) => { child.kill(); reject(e); };
     child.on('error', fail);
     child.stdin.on('error', () => {});
-    child.stdout.on('data', chunk => { if (out.length < 4_000_000) out += chunk; });
-    child.stderr.on('data', chunk => { if (err.length < 20000) err += chunk; });
-    child.on('close', code => {
+    child.stdout.on('data', (chunk) => { if (out.length < 4000000) out += chunk; });
+    child.stderr.on('data', (chunk) => { if (err.length < 20000) err += chunk; });
+    child.on('close', (code) => {
       if (code !== 0) return reject(new Error(err.trim() || ('curl ' + code)));
-      const marker = '\n__HTTP_STATUS__:';
+      const marker = '\n__STATUS__:';
       const i = out.lastIndexOf(marker);
       const status = i >= 0 ? Number(out.slice(i + marker.length).trim()) : 0;
       resolve({ status, text: i >= 0 ? out.slice(0, i) : out });
@@ -112,70 +107,69 @@ function curlRequest(method, path, body, token, accept) {
   });
 }
 
-function parseMailResponse(status, text) {
-  let j = null;
-  try { j = JSON.parse(text); } catch {}
-  if (status < 200 || status >= 300) {
-    if (status === 403) throw new Error('22.do временно блокирует запросы (Cloudflare 403). Установите curl, попробуйте позже или запустите прокси на домашнем IP.');
-    if (status === 429) throw new Error('22.do ограничил частоту запросов (429). Подождите и повторите.');
-    throw new Error(j?.msg || j?.message || ('22.do ' + (status || 'network')));
-  }
-  if (j && (j.status === false || (j.code && j.code !== 200))) throw new Error(j.msg || j.message || 'Ошибка 22.do');
-  return j?.data || j || {};
-}
-
-async function mailPost(path, body, token) {
-  if (!curlUnavailable) {
+async function mailRequest(method, path, body, token) {
+  const init = {
+    method,
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: 'Bearer ' + token } : {}),
+    },
+    body: method === 'GET' || method === 'HEAD' ? undefined : JSON.stringify(body || {}),
+  };
+  try {
+    const r = await fetch(MAIL_BASE + path, init);
+    const text = await r.text().catch(() => '');
+    if (r.status !== 502 && r.status !== 504) return { status: r.status, text };
+  } catch {}
+  if (!curlBroken) {
     try {
-      const r = await curlRequest('POST', path, body, token);
-      return parseMailResponse(r.status, r.text);
+      return await curlMail(method, path, body, token);
     } catch (err) {
-      if (err.code === 'ENOENT') curlUnavailable = true;
-      else throw new Error('22.do недоступен: ' + err.message);
+      if (err.code === 'ENOENT') curlBroken = true;
+      else throw new Error('Почтовый сервис недоступен: ' + (err.message || err));
     }
   }
-  let r;
-  try {
-    r = await fetch(MAIL_BASE + path, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Origin: 'https://22.do',
-        Referer: 'https://22.do/ru/inbox',
-        'User-Agent': MAIL_UA,
-        ...(token ? { Authorization: 'Bearer ' + token } : {})
-      },
-      body: JSON.stringify(body)
-    });
-  } catch (err) {
-    throw new Error('22.do недоступен: ' + err.message);
-  }
-  let text = '';
-  try { text = await r.text(); } catch {}
-  return parseMailResponse(r.status, text);
+  throw new Error('Почтовый сервис недоступен: нет ответа');
 }
 
-function randomLocal() {
-  let value;
-  do { value = 'tm' + randomBytes(9).toString('hex'); } while (MAIL_RESERVED.has(value));
-  return value;
+function mailJson(r) {
+  try { return JSON.parse(r.text); } catch { return null; }
+}
+
+function mailFailure(r, action) {
+  if (r.status === 429) return new Error('Почтовый сервис ограничил частоту запросов. Подождите минуту и повторите.');
+  if (r.status === 502 || r.status === 504) return new Error('Почтовый сервис временно недоступен (' + r.status + '). Попробуйте ещё раз.');
+  const data = mailJson(r);
+  const detail = data && (data.message || data.detail || data.msg);
+  return new Error(detail || (action + ': ' + (r.status || 'сеть')));
+}
+
+async function mailDomains() {
+  if (mailDomainsCache.list.length && Date.now() - mailDomainsCache.at < 3600000) return mailDomainsCache.list;
+  const r = await mailRequest('GET', '/domains');
+  if (!r.status || r.status < 200 || r.status >= 300) throw mailFailure(r, 'Не удалось получить домены');
+  const data = mailJson(r) || {};
+  const raw = Array.isArray(data) ? data : (Array.isArray(data['hydra:member']) ? data['hydra:member'] : []);
+  const list = raw.map((d) => d.domain).filter(Boolean);
+  if (!list.length) throw new Error('Почтовый сервис не вернул ни одного домена');
+  mailDomainsCache = { list, at: Date.now() };
+  return list;
 }
 
 async function createMailbox() {
-  let email = randomLocal() + '@' + MAIL_DOMAINS[randomBytes(1)[0] % MAIL_DOMAINS.length];
-  const first = await mailPost('/action/mailbox/account', { email });
-  email = first.email || email;
-  let data = null;
-  for (let i = 0; i < 8; i++) {
-    const changed = await mailPost('/action/mailbox/change', { email });
-    email = changed.email || email;
-    if (POPULAR_MAIL.test(email)) { data = changed; break; }
-  }
-  if (!data) throw new Error('22.do не выдал почту gmail/outlook. Повторите попытку.');
-  const uuid = randomBytes(16).toString('hex');
-  const tokenData = await mailPost('/action/mailbox/applyToken', { email, uuid });
-  if (!tokenData.token) throw new Error('22.do не вернул токен ящика');
-  return { email, uuid, token: tokenData.token, expireTime: tokenData.expireTime || 0 };
+  const domains = await mailDomains();
+  const domain = domains[randomBytes(1)[0] % domains.length];
+  const email = 'mils' + randomBytes(5).toString('hex') + '@' + domain;
+  const password = randomBytes(16).toString('hex');
+  const created = await mailRequest('POST', '/accounts', { address: email, password });
+  if (!created.status || created.status < 200 || created.status >= 300) throw mailFailure(created, 'Не удалось создать ящик');
+  const account = mailJson(created) || {};
+  const auth = await mailRequest('POST', '/token', { address: email, password });
+  if (!auth.status || auth.status < 200 || auth.status >= 300) throw mailFailure(auth, 'Не удалось получить токен ящика');
+  const tokenData = mailJson(auth) || {};
+  if (!tokenData.token) throw new Error('Почтовый сервис не вернул токен ящика');
+  return { email, uuid: account.id || tokenData.id || '', token: tokenData.token, expireTime: 0 };
 }
 
 function extractCode(text) {
@@ -194,54 +188,34 @@ function mailHtml(text) {
     .replace(/&amp;/gi, '&');
 }
 
-async function mailGet(path) {
-  if (!curlUnavailable) {
-    try {
-      const r = await curlRequest('GET', path, undefined, '', 'text/html,application/xhtml+xml,*/*;q=0.8');
-      return r.status >= 200 && r.status < 300 ? r.text : '';
-    } catch (err) {
-      if (err.code === 'ENOENT') curlUnavailable = true;
-      else return '';
-    }
-  }
-  try {
-    const r = await fetch(MAIL_BASE + path, {
-      headers: {
-        'User-Agent': MAIL_UA,
-        Accept: 'text/html,application/xhtml+xml,*/*;q=0.8'
-      }
-    });
-    return r.ok ? await r.text() : '';
-  } catch {
-    return '';
-  }
-}
-
-async function messageCode(messageId) {
-  const content = await mailGet('/ru/content/' + encodeURIComponent(messageId));
-  if (!content) return '';
-  const flat = mailHtml(content);
-  const direct = extractCode(flat);
-  if (direct) return direct;
-  const source = content.replace(/\\\//g, '/');
-  const match = source.match(/\/view\/([A-Za-z0-9_-]{8,})/) || source.match(/viewId\s*[:=]\s*['"]([A-Za-z0-9_-]{8,})['"]/);
-  if (!match) return '';
-  return extractCode(mailHtml(await mailGet('/view/' + encodeURIComponent(match[1]))));
+async function messageText(id, token, fallback) {
+  const r = await mailRequest('GET', '/messages/' + encodeURIComponent(id), undefined, token);
+  if (!r.status || r.status < 200 || r.status >= 300) return fallback;
+  const data = mailJson(r) || {};
+  const parts = [data.text || '', mailHtml(data.html || ''), data.intro || ''].filter(Boolean);
+  return parts.join('\n') || fallback;
 }
 
 async function readMailCode(body) {
-  const email = String(body.email || '').slice(0, 320);
   const token = String(body.token || '').slice(0, 8192);
   const lastime = Number(body.lastime) || 0;
-  if (!email || !token) throw new Error('Нет данных ящика');
-  const list = await mailPost('/action/mailbox/message', { email, lastime }, token);
-  const items = Array.isArray(list.data) ? list.data : Array.isArray(list) ? list : [];
+  if (!token) throw new Error('Нет данных ящика');
+  const r = await mailRequest('GET', '/messages?page=1', undefined, token);
+  if (r.status === 401) throw new Error('Сессия ящика истекла, создайте ящик заново');
+  if (!r.status || r.status < 200 || r.status >= 300) throw mailFailure(r, 'Не удалось получить письма');
+  const data = mailJson(r) || {};
+  const items = Array.isArray(data['hydra:member']) ? data['hydra:member'] : [];
   for (const msg of items) {
-    let code = extractCode(msg.subject);
-    if (!code && msg.messageId) code = await messageCode(msg.messageId);
-    if (code) return { code, messageId: msg.messageId || '', subject: msg.subject || '', time: msg.time || 0 };
+    const time = Date.parse(msg.createdAt) || 0;
+    if (lastime && time && time <= lastime) continue;
+    const id = String(msg.id || '');
+    if (!id) continue;
+    const subject = String(msg.subject || '');
+    const text = await messageText(id, token, String(msg.intro || ''));
+    const code = extractCode(subject) || extractCode(text);
+    if (code) return { code, messageId: id, subject, time };
   }
-  return { code: '', time: items.length ? Math.max(...items.map(m => Number(m.time) || 0)) : lastime };
+  return { code: '', time: lastime };
 }
 
 async function proxy(req, res, url) {
@@ -375,6 +349,26 @@ async function gitCommit() {
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+
+  if (url.pathname === '/__mailtest') {
+    const out = { mail: MAIL_BASE };
+    const t0 = Date.now();
+    try {
+      const r = await curlMail('GET', '/domains');
+      out.curl = { status: r.status, ms: Date.now() - t0, body: r.text.slice(0, 120) };
+    } catch (err) {
+      out.curl = { error: String(err.message || err) };
+    }
+    const t1 = Date.now();
+    try {
+      const r = await fetch(MAIL_BASE + '/domains', { headers: { Accept: 'application/json' } });
+      out.fetch = { status: r.status, ms: Date.now() - t1, body: (await r.text()).slice(0, 120) };
+    } catch (err) {
+      out.fetch = { error: String(err.message || err) };
+    }
+    res.writeHead(200, { 'Content-Type': 'application/json', ...CORS });
+    return res.end(JSON.stringify(out));
+  }
 
   if (url.pathname === '/__health') {
     res.writeHead(200, { 'Content-Type': 'application/json', ...CORS });

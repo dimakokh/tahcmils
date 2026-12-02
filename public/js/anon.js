@@ -1,4 +1,4 @@
-import { CONFIG } from './config.js?v=56';
+import { CONFIG } from './config.js?v=57';
 
 export const ANON_NAME = 'MilsAnon';
 export const ANON_WARNING = 'Не рекомендуем менять ник, пожалуйста — это послужит продвижением проекта. Можете, но не делайте основой: потерял доступ к почте — аккаунт входу не подлежит. Тогда ну всё, мы её вроде не вернём уже.';
@@ -43,7 +43,7 @@ export async function anonFetch(path, body) {
     if (!targets.includes(href)) targets.push(href);
   }
   const payload = b64(JSON.stringify({ op: path, body: body || {} }));
-  let lastError = new Error('Прокси 22.do не найден. Нужен обновлённый server.js с обработкой POST /api/x.');
+  let lastError = new Error('Прокси mail.tm не найден. Нужен обновлённый server.js с обработкой POST /api/x.');
   for (const target of targets) {
     let r;
     try {
@@ -59,8 +59,14 @@ export async function anonFetch(path, body) {
     let data = null;
     try { data = await r.json(); } catch {}
     if (r.status === 404 || r.status === 405 || r.status === 501 || (!data && r.ok)) {
-      lastError = new Error('Прокси 22.do недоступен (' + r.status + ') на ' + target + '. Нужен обновлённый server.js.');
+      lastError = new Error('Прокси mail.tm недоступен (' + r.status + ') на ' + target + '. Нужен обновлённый server.js.');
       continue;
+    }
+    if (r.status === 429) {
+      const retryAfter = r.headers.get('Retry-After') || '60';
+      const e = new Error('Почтовый сервис ограничил частоту запросов. Подождите ' + retryAfter + ' с.');
+      e.retryAfter = Number(retryAfter);
+      throw e;
     }
     if (!r.ok || data?.error) {
       throw new Error(data?.error || data?.message || ('Прокси 22.do ответил ' + r.status));
