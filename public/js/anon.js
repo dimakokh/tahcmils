@@ -1,4 +1,4 @@
-import { CONFIG } from './config.js?v=52';
+import { CONFIG } from './config.js?v=53';
 
 export const ANON_NAME = 'MilsAnon';
 export const ANON_WARNING = 'Не рекомендуем менять ник, пожалуйста — это послужит продвижением проекта. Можете, но не делайте основой: потерял доступ к почте — аккаунт входу не подлежит. Тогда ну всё, мы её вроде не вернём уже.';
@@ -21,9 +21,10 @@ export function anonUsername() {
 
 export async function anonFetch(path, body) {
   const local = /^(localhost|127\.0\.0\.1|\[::1\])$/i.test(location.hostname);
-  const fallback = 'https://tahcmils.wisp.uno/api/anon' + path;
-  const apiTarget = CONFIG.API + '/anon' + path;
-  const sameOrigin = '/api/anon' + path;
+  const route = '/x?anonop=' + encodeURIComponent(path);
+  const fallback = 'https://tahcmils.wisp.uno/api' + route;
+  const apiTarget = CONFIG.API + route;
+  const sameOrigin = '/api' + route;
   const candidates = local ? [sameOrigin, apiTarget, fallback] : [apiTarget, fallback, sameOrigin];
   const targets = [];
   for (const target of candidates) {

@@ -346,6 +346,22 @@ const server = http.createServer(async (req, res) => {
     return res.end(JSON.stringify({ ok: true, port: PORT, target: TARGET }));
   }
 
+  if (url.pathname.startsWith('/api/') && url.searchParams.has('anonop')) {
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204, CORS);
+      return res.end();
+    }
+    try {
+      const op = url.searchParams.get('anonop');
+      const body = req.method === 'POST' ? await readJson(req) : {};
+      if (op === 'mk' && req.method === 'POST') return sendJson(res, 200, await createMailbox());
+      if (op === 'rd' && req.method === 'POST') return sendJson(res, 200, await readMailCode(body));
+      return sendText(res, 404, 'Not found', CORS);
+    } catch (err) {
+      return sendJson(res, 502, { error: err.message || 'Anon proxy error' });
+    }
+  }
+
   if (url.pathname === '/api/anon' || url.pathname.startsWith('/api/anon/')) {
     if (req.method === 'OPTIONS') {
       res.writeHead(204, CORS);

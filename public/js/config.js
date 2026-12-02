@@ -1,4 +1,4 @@
-import { safeUrl } from './sanitize.js?v=52';
+import { safeUrl } from './sanitize.js?v=53';
 
 const DEFAULT_API = 'https://tahcmils.wisp.uno/api';
 const LEGACY_API = 'https://milschat.dimakokh999.workers.dev/api';
