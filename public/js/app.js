@@ -1,19 +1,20 @@
-import { route, go, resolve, url } from './router2.js?v=44';
-import { icon, iconButton } from './icons.js?v=44';
-import { auth, api } from './api.js?v=44';
-import { bus, h } from './utils.js?v=44';
-import { state } from './state.js?v=44';
-import { settings, saveSettings, applyTheme } from './settings.js?v=44';
-import { isAddMode, sessions } from './accounts.js?v=44';
-import { openAccounts } from './accountpanel.js?v=44';
-import { avatar } from './ui.js?v=44';
-import * as live from './live.js?v=44';
-import * as login from './pages/login.js?v=44';
-import * as dialogs from './pages/dialogs.js?v=44';
-import * as profile from './pages/profile.js?v=44';
-import * as me from './pages/me.js?v=44';
-import * as search from './pages/search.js?v=44';
-import * as settingsPage from './pages/settings.js?v=44';
+import { route, go, resolve, url } from './router2.js?v=47';
+import { icon, iconButton } from './icons.js?v=47';
+import { auth, api } from './api.js?v=47';
+import { bus, h } from './utils.js?v=47';
+import { state } from './state.js?v=47';
+import { settings, saveSettings, applyTheme } from './settings.js?v=47';
+import { isAddMode, sessions } from './accounts.js?v=47';
+import { openAccounts } from './accountpanel.js?v=47';
+import { avatar } from './ui.js?v=47';
+import * as live from './live.js?v=47';
+import * as login from './pages/login.js?v=47';
+import * as anon from './pages/anon.js?v=47';
+import * as dialogs from './pages/dialogs.js?v=47';
+import * as profile from './pages/profile.js?v=47';
+import * as me from './pages/me.js?v=47';
+import * as search from './pages/search.js?v=47';
+import * as settingsPage from './pages/settings.js?v=47';
 
 applyTheme();
 const root = document.getElementById('app');
@@ -63,13 +64,13 @@ function ensureShell() {
 }
 
 function show(name, page, ctx) {
-  if (name !== 'login' && !auth.data) return go('/web/login', true);
+  if (name !== 'login' && name !== 'anon' && !auth.data) return go('/web/login', true);
   if (name === 'login' && auth.data && !isAddMode()) return go('/web/dialogs', true);
   if (cur && cur.name === name && cur.api?.update) { cur.api.update(ctx); return markActive(); }
   cur?.api?.destroy?.();
   document.body.classList.remove('dlg-open');
   let target;
-  if (name === 'login') { shell = null; root.replaceChildren(); target = root; }
+  if (name === 'login' || name === 'anon') { shell = null; root.replaceChildren(); target = root; }
   else { ensureShell(); view.replaceChildren(); target = view; }
   cur = { name, api: page.mount(target, ctx) };
   markActive();
@@ -80,6 +81,8 @@ route('/web', () => go('/web/dialogs', true));
 route('/web/chats', () => go('/web/dialogs', true));
 route('/web/chats/:id', c => go('/web/dialogs/' + c.params.id, true));
 route('/web/login', c => show('login', login, c));
+route('/anon', c => show('anon', anon, c));
+route('/web/anon', c => show('anon', anon, c));
 route('/web/dialogs', c => show('dialogs', dialogs, c));
 route('/web/dialogs/:id', c => show('dialogs', dialogs, c));
 route('/web/search', c => show('search', search, c));

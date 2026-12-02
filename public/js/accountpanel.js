@@ -1,14 +1,16 @@
-import { sessions, switchSession, forgetSession, startAddAccount, activeSid } from './accounts.js?v=44';
-import { logout } from './api.js?v=44';
-import { h, toast } from './utils.js?v=44';
-import { avatar, modal, confirmBox } from './ui.js?v=44';
-import { icon } from './icons.js?v=44';
+import { sessions, switchSession, forgetSession, startAddAccount, activeSid } from './accounts.js?v=47';
+import { logout } from './api.js?v=47';
+import { h, toast } from './utils.js?v=47';
+import { avatar, modal, confirmBox } from './ui.js?v=47';
+import { icon } from './icons.js?v=47';
+import { go } from './router2.js?v=47';
 
 const label = s => s?.user?.displayName || s?.user?.username || 'Аккаунт';
 
 export function openAccounts() {
   const body = h('div', {});
   const md = modal('Аккаунты', body, [
+    h('button', { class: 'btn', onclick: () => { md.close(); go('/anon'); } }, icon('ghost', 18), 'MilsAnon'),
     h('button', { class: 'btn primary', onclick: () => { md.close(); startAddAccount(); } }, icon('plus', 18), 'Добавить аккаунт')
   ]);
 

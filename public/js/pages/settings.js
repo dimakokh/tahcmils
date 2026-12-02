@@ -1,11 +1,12 @@
-import { api, auth, logout } from '../api.js?v=44';
-import { CONFIG } from '../config.js?v=44';
-import { settings, saveSettings } from '../settings.js?v=44';
-import { h, fmtTime, toast } from '../utils.js?v=44';
-import { avatar, modal } from '../ui.js?v=44';
-import { icon } from '../icons.js?v=44';
-import { sessions, startAddAccount } from '../accounts.js?v=44';
-import { openAccounts } from '../accountpanel.js?v=44';
+import { api, auth, logout } from '../api.js?v=47';
+import { CONFIG } from '../config.js?v=47';
+import { settings, saveSettings } from '../settings.js?v=47';
+import { h, fmtTime, toast } from '../utils.js?v=47';
+import { avatar, modal } from '../ui.js?v=47';
+import { icon } from '../icons.js?v=47';
+import { sessions, startAddAccount } from '../accounts.js?v=47';
+import { openAccounts } from '../accountpanel.js?v=47';
+import { go } from '../router2.js?v=47';
 
 const WHO = [['everybody', 'Все'], ['contacts', 'Контакты'], ['nobody', 'Никто']];
 const PRIV = [['lastSeen', 'Время визита'], ['photo', 'Фото профиля'], ['bio', 'О себе'], ['messages', 'Кто может писать'], ['groupInvites', 'Приглашения в группы'], ['phone', 'Телефон']];
@@ -124,7 +125,8 @@ export function mount(root) {
       section('users', 'Аккаунты', 'Несколько сессий можно держать в одном браузере и переключаться между ними. Повторный вход в тот же аккаунт создаёт отдельную сессию.',
         h('div', { class: 'set-actions' },
           h('button', { class: 'btn', onclick: openAccounts }, icon('users', 18), `Аккаунты (${accountsCount})`),
-          h('button', { class: 'btn', onclick: startAddAccount }, icon('plus', 18), 'Добавить аккаунт'))),
+          h('button', { class: 'btn', onclick: startAddAccount }, icon('plus', 18), 'Добавить аккаунт'),
+          h('button', { class: 'btn', onclick: () => go('/anon') }, icon('ghost', 18), 'MilsAnon'))),
       section('lock', 'Безопасность', null,
         h('div', { class: 'set-actions' },
           h('button', { class: 'btn', onclick: passwordModal }, icon('lock', 18), u.hasPassword ? 'Сменить пароль' : 'Установить пароль'),

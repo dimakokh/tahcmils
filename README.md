@@ -18,6 +18,7 @@ API по умолчанию: `https://tahcmils.wisp.uno/api`
     PORT          резервный порт, если SERVER_PORT не задан
     TARGET        upstream, по умолчанию https://slimchat.me
     PUBLIC_DIR    папка статики, по умолчанию ./public
+    MAIL_BASE     upstream 22.do для MilsAnon, по умолчанию https://22.do
 
 `server.js` также проксирует WebSocket: `/api/ws` → `wss://slimchat.me/ws`.
 
@@ -34,10 +35,11 @@ API по умолчанию: `https://tahcmils.wisp.uno/api`
     public/js/router2.js   History API
     public/js/accounts.js  сохранённые сессии и переключение аккаунтов
     public/js/api.js       запросы, refresh токена, blob для /uploads
+    public/js/anon.js      MilsAnon: генерация ника, прокси 22.do, предупреждение
     public/js/live.js      WebSocket + режим призрака
     public/js/state.js     кэш чатов и сообщений
     public/js/settings.js  настройки в localStorage
-    public/js/pages/       login.js, dialogs.js, settings.js
+    public/js/pages/       login.js, anon.js, dialogs.js, settings.js
     public/api/index.php   старый PHP-прокси для обычного хостинга
     public/.htaccess       Apache: /api → PHP, /web/* → index.html
 
@@ -71,6 +73,17 @@ API по умолчанию: `https://tahcmils.wisp.uno/api`
 - Шаги: почта → код из письма → имя, необязательный ник и код приглашения.
 - После создания показывается код восстановления. Он показывается один раз; новый можно выпустить в настройках.
 - Новый аккаунт сразу добавляется в список сессий.
+
+## MilsAnon
+
+- Страница `/anon` (и `/web/anon`) создаёт анонимный аккаунт на публичной временной почте 22.do.
+- Шаги: создать ящик → запросить код SlimChat → приложение само читает 6-значный код из 22.do → аккаунт создан.
+- Код — 6-значный второй фактор; он нужен всегда. Почта 22.do публичная и живёт 24 часа: код может увидеть любой, а после потери ящика вход по коду невозможен.
+- Аккаунт получает имя `MilsAnon`, сгенерированный ник и ghost-аватар в интерфейсе.
+- Если в профиле виден MilsAnon, TahcMils предупреждает перед сменой ника.
+- Для 22.do нужен обновлённый Node-прокси `server.js`: браузер не может обращаться к 22.do напрямую из-за CORS. Адрес 22.do можно переопределить через `MAIL_BASE`.
+- `server.js` обращается к 22.do через `curl` из `PATH`, потому что обычный Node `fetch` Cloudflare блокирует. Установите `curl`, если его нет в системе.
+- 22.do может блокировать IP через Cloudflare. В этом случае `/anon` покажет ошибку прокси; запустите `server.js` на обычном домашнем IP или используйте доступный официальный API 22.do.
 
 ## Хостинг
 

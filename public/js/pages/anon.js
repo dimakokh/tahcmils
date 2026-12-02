@@ -1,0 +1,185 @@
+import { api, auth } from '../api.js?v=47';
+import { CONFIG } from '../config.js?v=47';
+import { h, bus, copyText } from '../utils.js?v=47';
+import { icon } from '../icons.js?v=47';
+import { endAddAccount, isAddMode } from '../accounts.js?v=47';
+import { go, url } from '../router2.js?v=47';
+import { anonFetch, anonUsername, ANON_NAME } from '../anon.js?v=47';
+
+const PERKS = [
+  ['ghost', 'Аватар-призрак и ник MilsAnon — узнаваемо и не похоже на личный аккаунт.'],
+  ['shield', 'Не нужна ваша почта: регистрация идёт через временный ящик 22.do.'],
+  ['sparkle', 'MilsAnon продвигает TahcMils: таким аккаунтом удобно делиться, не раскрывая себя.'],
+  ['clock', 'Почта 22.do живёт 24 часа. Код и доступ к ящику — публичные, поэтому не храните там ничего важного.']
+];
+
+export function mount(root) {
+  const wasSignedIn = !!auth.data;
+  let busy = false, mail = null, mode = 'register', regToken = null;
+
+  const err = h('div', { class: 'err' });
+  const logBox = h('div', { class: 'anon-log' });
+  const loading = h('div', { class: 'anon-loading', hidden: true }, h('span', { class: 'spinner' }), 'Запрос выполняется…');
+  const box = h('div', { class: 'login-card anon-card' });
+  root.append(h('div', { class: 'login-wrap' }, box));
+
+  const addLog = (text, kind = '') => {
+    logBox.append(h('div', { class: 'anon-log-line ' + kind }, h('span', { class: 'anon-dot' }), text));
+    logBox.scrollTop = logBox.scrollHeight;
+  };
+
+  const run = async fn => {
+    if (busy) return;
+    busy = true;
+    err.textContent = '';
+    loading.hidden = false;
+    box.classList.add('busy');
+    try { await fn(); }
+    catch (e) {
+      err.textContent = e.message + (e.retryAfter ? ` (подождите ${e.retryAfter} с)` : '');
+      addLog(e.message, 'bad');
+    }
+    finally { busy = false; loading.hidden = true; box.classList.remove('busy'); }
+  };
+
+  const leave = () => {
+    if (isAddMode()) endAddAccount();
+    go(auth.data ? '/web/dialogs' : '/web/login', true);
+  };
+
+  const goChats = () => {
+    if (wasSignedIn) { location.replace(url('/web/dialogs')); return; }
+    bus.emit('login');
+  };
+
+  const finish = (r, created) => {
+    endAddAccount();
+    auth.set({ accessToken: r.accessToken, refreshToken: r.refreshToken, deviceId: r.deviceId, user: r.user });
+    stepDone(typeof r.recoveryCode === 'string' ? r.recoveryCode : '', created);
+  };
+
+  const hero = () => h('div', { class: 'anon-hero' },
+    h('div', { class: 'anon-ghost' }, icon('ghost', 64)),
+    h('div', { class: 'anon-hero-text' },
+      h('div', { class: 'logo inline' }, 'MilsAnon'),
+      h('p', { class: 'muted small' }, 'Анонимный аккаунт TahcMils на публичной почте 22.do')));
+
+  function render(...kids) {
+    box.replaceChildren(
+      h('button', { class: 'btn anon-back', onclick: leave }, icon('back', 18), auth.data ? 'Назад в чаты' : 'Назад ко входу'),
+      hero(),
+      ...kids,
+      err,
+      loading,
+      logBox);
+    box.querySelector('input, button.anon-cta')?.focus();
+  }
+
+  const intro = () => render(
+    h('p', { class: 'muted' }, 'MilsAnon — быстрый анонимный аккаунт без вашей почты и пароля. Подходит, когда не хочется светить личный адрес: вы получаете готовый ник, аватар-призрака и сразу попадаете в чаты.'),
+    h('div', { class: 'anon-perks' }, PERKS.map(([ic, text]) => h('div', { class: 'anon-perk' }, icon(ic, 20), h('span', {}, text)))),
+    h('p', { class: 'anon-note' }, icon('shield', 18), 'Код — это 6-значный второй фактор. Приложение само читает его из публичного ящика 22.do, но этот ящик может открыть любой, кто знает адрес. Не храните там ничего важного.'),
+    h('button', { class: 'btn primary anon-cta', onclick: () => run(start) }, icon('ghost', 18), 'Продолжить'));
+
+  async function waitCode() {
+    addLog('Ждём письмо с 6-значным кодом в 22.do…');
+    let lastime = 0;
+    for (let i = 0; i < 10; i++) {
+      const got = await anonFetch('/code', { email: mail.email, token: mail.token, uuid: mail.uuid, lastime });
+      if (got.code) return got.code;
+      lastime = Number(got.time) || lastime;
+      if (i === 3) addLog('Письмо пока не пришло, продолжаем ждать…');
+      if (i < 9) await new Promise(resolve => setTimeout(resolve, 3000));
+    }
+    throw new Error('Код не пришёл за 30 секунд. Нажмите «Продолжить», чтобы попробовать с новой почтой.');
+  }
+
+  async function register(inviteCode) {
+    addLog('Создаём аккаунт ' + ANON_NAME + '…');
+    let r = null;
+    for (let i = 0; i < 3; i++) {
+      const body = { registrationToken: regToken, displayName: ANON_NAME, username: anonUsername(), platform: CONFIG.PLATFORM };
+      if (inviteCode) body.code = inviteCode;
+      try { r = await api('POST', '/auth/register', body); break; }
+      catch (e) { if (e.code !== 'USERNAME_TAKEN' || i === 2) throw e; }
+    }
+    if (!r) throw new Error('Не удалось создать аккаунт');
+    addLog('Аккаунт создан', 'ok');
+    finish(r, true);
+  }
+
+  async function confirmCode(code, inviteCode) {
+    if (mode === 'login') {
+      addLog('Подтверждаем код входа…');
+      const r = await api('POST', '/auth/login/confirm-code', { username: mail.email, code, platform: CONFIG.PLATFORM });
+      if (!r.accessToken) throw new Error('У аккаунта есть пароль. MilsAnon входит только в аккаунты без пароля.');
+      addLog('Вход выполнен', 'ok');
+      return finish(r, false);
+    }
+    if (!regToken) {
+      addLog('Подтверждаем код регистрации…');
+      const confirmed = await api('POST', '/auth/email/confirm-code', { email: mail.email, code });
+      regToken = confirmed.registrationToken;
+      if (!regToken) throw new Error('Сервер не вернул registrationToken');
+      addLog('Код подтверждён', 'ok');
+    }
+    try { await register(inviteCode); }
+    catch (e) {
+      if (e.code === 'INVITE_REQUIRED' || e.code === 'INVALID_INVITE') { stepInvite(e.message); return; }
+      throw e;
+    }
+  }
+
+  const stepInvite = message => {
+    const invite = h('input', { placeholder: 'Код приглашения', maxlength: 64, autocomplete: 'off' });
+    const submit = () => run(async () => {
+      const value = invite.value.trim();
+      if (!value) throw new Error('Введите код приглашения');
+      addLog('Проверяем код приглашения…');
+      await register(value);
+    });
+    invite.addEventListener('keydown', e => { if (e.key === 'Enter') submit(); });
+    render(
+      h('p', { class: 'muted' }, message || 'Для регистрации нужен код приглашения.'),
+      h('div', { class: 'field' }, h('span', {}, 'Код приглашения'), invite),
+      h('button', { class: 'btn primary', onclick: submit }, icon('check', 18), 'Создать аккаунт'),
+      h('p', { class: 'muted small' }, 'Код нужен один раз. После создания аккаунта он больше не понадобится.'));
+    invite.focus();
+  };
+
+  async function start() {
+    mode = 'register';
+    regToken = null;
+    addLog('Создаём временную почту 22.do…');
+    mail = await anonFetch('/mailbox', {});
+    addLog('Почта: ' + mail.email, 'ok');
+    addLog('Запрашиваем код SlimChat…');
+    try {
+      await api('POST', '/auth/email/request-code', { email: mail.email });
+    } catch (e) {
+      if (e.code !== 'EMAIL_TAKEN') throw e;
+      addLog('Почта уже зарегистрирована — входим по коду', 'ok');
+      const login = await api('POST', '/auth/login/request-code', { username: mail.email });
+      if (!login.sent) throw new Error('У аккаунта есть пароль. MilsAnon входит только в аккаунты без пароля.');
+      mode = 'login';
+    }
+    addLog('Код отправлен. Читаем письмо из 22.do автоматически…', 'ok');
+    const code = await waitCode();
+    addLog('Код найден автоматически', 'ok');
+    await confirmCode(code, '');
+  }
+
+  const stepDone = (code, created) => render(
+    h('p', {}, created ? 'Аккаунт MilsAnon создан' : 'Вход в MilsAnon выполнен'),
+    h('p', { class: 'muted small' }, created
+      ? 'Почта 22.do живёт 24 часа. Если потеряете к ней доступ, войти в аккаунт по коду не получится — сохраните код восстановления отдельно.'
+      : 'Почта 22.do живёт 24 часа. Если потеряете к ней доступ, вход по коду из ящика больше не сработает.'),
+    code ? h('div', { class: 'recovery-code', tabindex: '0' }, code) : created ? h('p', { class: 'muted' }, 'Сервер не вернул код восстановления. Новый можно выпустить в настройках.') : null,
+    h('div', { class: 'inline' },
+      code ? h('button', { class: 'btn', onclick: () => copyText(code) }, icon('copy', 18), 'Скопировать') : null,
+      h('button', { class: 'btn primary', onclick: goChats }, 'Перейти в чаты')),
+    h('p', { class: 'muted small' }, 'Не меняйте ник MilsAnon без необходимости — так проект заметнее. Но если очень хочется, можно: просто помните, что почта временная.'));
+
+  intro();
+  return {};
+}

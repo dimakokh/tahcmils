@@ -1,14 +1,22 @@
 import http from 'node:http';
 import net from 'node:net';
 import tls from 'node:tls';
+import { spawn } from 'node:child_process';
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
+import { randomBytes } from 'node:crypto';
 import { extname, join, resolve, sep } from 'node:path';
 import { Readable } from 'node:stream';
 
 const TARGET = (process.env.TARGET || 'https://slimchat.me').replace(/\/+$/, '');
+const MAIL_BASE = (process.env.MAIL_BASE || 'https://22.do').replace(/\/+$/, '');
 const PORT = Number(process.env.SERVER_PORT || process.env.PORT || 17471);
 const ROOT = resolve(process.env.PUBLIC_DIR || './public');
+const MAIL_DOMAINS = ['colabeta.com', 'linshiyou.com', 'youxiang.dev', 'colaname.com', 'usdtbeta.com', 'tnbeta.com'];
+const MAIL_RESERVED = new Set(['admin', 'root', 'fuck', 'webmaster', 'idiot', 'support', 'mail', 'postmaster', 'www', 'master', 'about', 'noreply']);
+const POPULAR_MAIL = /(^|@)(gmail\.com|googlemail\.com|outlook\.com|hotmail\.com|live\.com|msn\.com|yahoo\.com|icloud\.com|proton\.me|protonmail\.com)$/i;
+const MAIL_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
+let curlUnavailable = false;
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -51,6 +59,186 @@ const HOP_BY_HOP = new Set([
 function sendText(res, status, text, headers = {}) {
   res.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8', ...headers });
   res.end(text);
+}
+
+function sendJson(res, status, value) {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', ...CORS });
+  res.end(JSON.stringify(value));
+}
+
+async function readJson(req) {
+  let raw = '';
+  for await (const chunk of req) {
+    raw += chunk;
+    if (Buffer.byteLength(raw) > 65536) throw new Error('Слишком большой запрос');
+  }
+  if (!raw) return {};
+  const value = JSON.parse(raw);
+  return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+}
+
+function curlRequest(method, path, body, token, accept) {
+  return new Promise((resolve, reject) => {
+    const args = [
+      '-sS', '-L', '--max-time', '25',
+      '-X', method,
+      '-A', MAIL_UA,
+      '-H', 'Origin: https://22.do',
+      '-H', 'Referer: https://22.do/ru/inbox',
+      '-H', 'Accept: ' + (accept || 'application/json, text/plain, */*'),
+      '-w', '\n__HTTP_STATUS__:%{http_code}'
+    ];
+    if (body !== undefined) args.push('-H', 'Content-Type: application/json', '--data-binary', '@-');
+    if (token) args.push('-H', 'Authorization: Bearer ' + token);
+    args.push(MAIL_BASE + path);
+    const child = spawn('curl', args, { windowsHide: true });
+    let out = '', err = '';
+    const fail = e => { child.kill(); reject(e); };
+    child.on('error', fail);
+    child.stdin.on('error', () => {});
+    child.stdout.on('data', chunk => { if (out.length < 4_000_000) out += chunk; });
+    child.stderr.on('data', chunk => { if (err.length < 20000) err += chunk; });
+    child.on('close', code => {
+      if (code !== 0) return reject(new Error(err.trim() || ('curl ' + code)));
+      const marker = '\n__HTTP_STATUS__:';
+      const i = out.lastIndexOf(marker);
+      const status = i >= 0 ? Number(out.slice(i + marker.length).trim()) : 0;
+      resolve({ status, text: i >= 0 ? out.slice(0, i) : out });
+    });
+    child.stdin.end(body === undefined ? undefined : JSON.stringify(body));
+  });
+}
+
+function parseMailResponse(status, text) {
+  let j = null;
+  try { j = JSON.parse(text); } catch {}
+  if (status < 200 || status >= 300) {
+    if (status === 403) throw new Error('22.do временно блокирует запросы (Cloudflare 403). Установите curl, попробуйте позже или запустите прокси на домашнем IP.');
+    if (status === 429) throw new Error('22.do ограничил частоту запросов (429). Подождите и повторите.');
+    throw new Error(j?.msg || j?.message || ('22.do ' + (status || 'network')));
+  }
+  if (j && (j.status === false || (j.code && j.code !== 200))) throw new Error(j.msg || j.message || 'Ошибка 22.do');
+  return j?.data || j || {};
+}
+
+async function mailPost(path, body, token) {
+  if (!curlUnavailable) {
+    try {
+      const r = await curlRequest('POST', path, body, token);
+      return parseMailResponse(r.status, r.text);
+    } catch (err) {
+      if (err.code === 'ENOENT') curlUnavailable = true;
+      else throw new Error('22.do недоступен: ' + err.message);
+    }
+  }
+  let r;
+  try {
+    r = await fetch(MAIL_BASE + path, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: 'https://22.do',
+        Referer: 'https://22.do/ru/inbox',
+        'User-Agent': MAIL_UA,
+        ...(token ? { Authorization: 'Bearer ' + token } : {})
+      },
+      body: JSON.stringify(body)
+    });
+  } catch (err) {
+    throw new Error('22.do недоступен: ' + err.message);
+  }
+  let text = '';
+  try { text = await r.text(); } catch {}
+  return parseMailResponse(r.status, text);
+}
+
+function randomLocal() {
+  let value;
+  do { value = 'tm' + randomBytes(9).toString('hex'); } while (MAIL_RESERVED.has(value));
+  return value;
+}
+
+async function createMailbox() {
+  let email = randomLocal() + '@' + MAIL_DOMAINS[randomBytes(1)[0] % MAIL_DOMAINS.length];
+  const first = await mailPost('/action/mailbox/account', { email });
+  email = first.email || email;
+  let data = null;
+  for (let i = 0; i < 8; i++) {
+    const changed = await mailPost('/action/mailbox/change', { email });
+    email = changed.email || email;
+    if (POPULAR_MAIL.test(email)) { data = changed; break; }
+  }
+  if (!data) throw new Error('22.do не выдал почту gmail/outlook. Повторите попытку.');
+  const uuid = randomBytes(16).toString('hex');
+  const tokenData = await mailPost('/action/mailbox/applyToken', { email, uuid });
+  if (!tokenData.token) throw new Error('22.do не вернул токен ящика');
+  return { email, uuid, token: tokenData.token, expireTime: tokenData.expireTime || 0 };
+}
+
+function extractCode(text) {
+  const source = String(text || '');
+  const near = source.match(/(?:код|code|otp|verification)[^\d]{0,48}\b(\d{6})\b/i) || source.match(/\b(\d{6})\b[^\d]{0,24}(?:код|code)/i);
+  if (near) return near[1];
+  const found = source.match(/\b\d{6}\b/g);
+  return found ? found[found.length - 1] : '';
+}
+
+function mailHtml(text) {
+  return String(text || '')
+    .replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&');
+}
+
+async function mailGet(path) {
+  if (!curlUnavailable) {
+    try {
+      const r = await curlRequest('GET', path, undefined, '', 'text/html,application/xhtml+xml,*/*;q=0.8');
+      return r.status >= 200 && r.status < 300 ? r.text : '';
+    } catch (err) {
+      if (err.code === 'ENOENT') curlUnavailable = true;
+      else return '';
+    }
+  }
+  try {
+    const r = await fetch(MAIL_BASE + path, {
+      headers: {
+        'User-Agent': MAIL_UA,
+        Accept: 'text/html,application/xhtml+xml,*/*;q=0.8'
+      }
+    });
+    return r.ok ? await r.text() : '';
+  } catch {
+    return '';
+  }
+}
+
+async function messageCode(messageId) {
+  const content = await mailGet('/ru/content/' + encodeURIComponent(messageId));
+  if (!content) return '';
+  const flat = mailHtml(content);
+  const direct = extractCode(flat);
+  if (direct) return direct;
+  const source = content.replace(/\\\//g, '/');
+  const match = source.match(/\/view\/([A-Za-z0-9_-]{8,})/) || source.match(/viewId\s*[:=]\s*['"]([A-Za-z0-9_-]{8,})['"]/);
+  if (!match) return '';
+  return extractCode(mailHtml(await mailGet('/view/' + encodeURIComponent(match[1]))));
+}
+
+async function readMailCode(body) {
+  const email = String(body.email || '').slice(0, 320);
+  const token = String(body.token || '').slice(0, 8192);
+  const lastime = Number(body.lastime) || 0;
+  if (!email || !token) throw new Error('Нет данных ящика');
+  const list = await mailPost('/action/mailbox/message', { email, lastime }, token);
+  const items = Array.isArray(list.data) ? list.data : Array.isArray(list) ? list : [];
+  for (const msg of items) {
+    let code = extractCode(msg.subject);
+    if (!code && msg.messageId) code = await messageCode(msg.messageId);
+    if (code) return { code, messageId: msg.messageId || '', subject: msg.subject || '', time: msg.time || 0 };
+  }
+  return { code: '', time: items.length ? Math.max(...items.map(m => Number(m.time) || 0)) : lastime };
 }
 
 async function proxy(req, res, url) {
@@ -156,6 +344,22 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/__health') {
     res.writeHead(200, { 'Content-Type': 'application/json', ...CORS });
     return res.end(JSON.stringify({ ok: true, port: PORT, target: TARGET }));
+  }
+
+  if (url.pathname.startsWith('/api/anon/')) {
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204, CORS);
+      return res.end();
+    }
+    try {
+      const action = url.pathname.slice('/api/anon/'.length);
+      const body = req.method === 'POST' ? await readJson(req) : {};
+      if (action === 'mailbox' && req.method === 'POST') return sendJson(res, 200, await createMailbox());
+      if (action === 'code' && req.method === 'POST') return sendJson(res, 200, await readMailCode(body));
+      return sendText(res, 404, 'Not found', CORS);
+    } catch (err) {
+      return sendJson(res, 502, { error: err.message || 'Anon proxy error' });
+    }
   }
 
   try {

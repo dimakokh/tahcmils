@@ -1,10 +1,11 @@
-import { api, auth, mediaUrl } from '../api.js?v=44';
-import { h, toast, copyText, put } from '../utils.js?v=44';
-import { avatar, askText } from '../ui.js?v=44';
-import { state } from '../state.js?v=44';
-import { bus } from '../utils.js?v=44';
-import { go } from '../router2.js?v=44';
-import { icon } from '../icons.js?v=44';
+import { api, auth, mediaUrl } from '../api.js?v=47';
+import { h, toast, copyText, put } from '../utils.js?v=47';
+import { avatar, askText, confirmBox } from '../ui.js?v=47';
+import { state } from '../state.js?v=47';
+import { bus } from '../utils.js?v=47';
+import { go } from '../router2.js?v=47';
+import { icon } from '../icons.js?v=47';
+import { isMilsAnon, ANON_WARNING } from '../anon.js?v=47';
 
 export function mount(root) {
   const inner = h('div', { class: 'page-in' });
@@ -39,6 +40,7 @@ export function mount(root) {
     const avInp = h('input', { type: 'file', accept: 'image/*,video/mp4,video/webm', class: 'hidden', onchange: e => upload('avatar', e.target.files[0]) });
     const bnInp = h('input', { type: 'file', accept: 'image/*', class: 'hidden', onchange: e => upload('banner', e.target.files[0]) });
     const uname = h('input', { value: u.username || '', maxlength: 24, placeholder: '5–24 символа: A–Z a–z 0–9 _' });
+    const anonWarn = isMilsAnon(u) ? h('div', { class: 'anon-warn' }, icon('shield', 18), h('span', {}, ANON_WARNING)) : null;
 
     put(inner, 
       h('h2', {}, 'Мой профиль'),
@@ -75,8 +77,11 @@ export function mount(root) {
         try { saveUser(await api('PATCH', '/profile', patch)); toast('Сохранено'); draw(); } catch (e) { toast(e.message); }
       } }, 'Сохранить')),
       h('h3', {}, 'Ник'),
+      anonWarn,
       h('div', { class: 'inline' }, uname, h('button', { class: 'btn', onclick: async () => {
-        try { const r = await api('POST', '/auth/username', { username: uname.value.trim().replace(/^@/, '') }); saveUser(r.user); toast('Ник изменён'); draw(); } catch (e) { toast(e.message); }
+        const next = uname.value.trim().replace(/^@/, '');
+        if (isMilsAnon(u) && next !== u.username && !await confirmBox(ANON_WARNING, 'Всё равно сменить', true)) return;
+        try { const r = await api('POST', '/auth/username', { username: next }); saveUser(r.user); toast('Ник изменён'); draw(); } catch (e) { toast(e.message); }
       } }, 'Сменить')),
       h('div', { class: 'muted small' }, 'Ссылка на профиль у SlimChat: ' + 'https://slimchat.me/g/' + (u.username || '')));
   }

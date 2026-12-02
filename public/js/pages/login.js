@@ -1,9 +1,9 @@
-import { api, auth } from '../api.js?v=44';
-import { CONFIG } from '../config.js?v=44';
-import { h, bus, copyText } from '../utils.js?v=44';
-import { icon } from '../icons.js?v=44';
-import { endAddAccount, isAddMode } from '../accounts.js?v=44';
-import { go, url } from '../router2.js?v=44';
+import { api, auth } from '../api.js?v=47';
+import { CONFIG } from '../config.js?v=47';
+import { h, bus, copyText } from '../utils.js?v=47';
+import { icon } from '../icons.js?v=47';
+import { endAddAccount, isAddMode } from '../accounts.js?v=47';
+import { go, url } from '../router2.js?v=47';
 
 export function mount(root) {
   let username = '', loginToken = null;
@@ -61,7 +61,8 @@ export function mount(root) {
       const r = await api('POST', '/auth/login/request-code', { username });
       r.sent ? stepCode(r.email) : stepPassword(false);
     }),
-    h('button', { class: 'btn', onclick: () => { err.textContent = ''; stepRegisterEmail(); } }, icon('plus', 18), 'Создать аккаунт'));
+    h('button', { class: 'btn', onclick: () => { err.textContent = ''; stepRegisterEmail(); } }, icon('plus', 18), 'Создать аккаунт'),
+    h('button', { class: 'btn', onclick: () => go('/anon') }, icon('ghost', 18), 'Войти как MilsAnon'));
 
   const stepCode = mail => render(h('p', { class: 'muted' }, `Код отправлен на ${mail || 'почту'}`),
     ...field('Код из письма', 'text', async v => {
