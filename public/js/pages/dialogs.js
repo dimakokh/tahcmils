@@ -1,15 +1,15 @@
-import { api, auth } from '../api.js?v=54';
-import { h, fmtTime, fmtDay, uid, bus, toast, copyText } from '../utils.js?v=54';
-import { state, getMsgs, upsert, removeMsg, chatTitle, isSaved } from '../state.js?v=54';
-import { loadChats, syncChat, loadCachedChat, forgetChatCache, markRead, sendTyping, isGhost, nextPollIn, refreshNow } from '../live.js?v=54';
-import { settings, saveSettings } from '../settings.js?v=54';
-import { markLocal, localUnread, isLocalRead } from '../localread.js?v=54';
-import { go, url } from '../router2.js?v=54';
-import { icon, iconButton } from '../icons.js?v=54';
-import { avatar, contextMenu, confirmBox, modal, ibtn } from '../ui.js?v=54';
-import { renderMessage } from '../components/message.js?v=54';
-import { giftModal, pollModal, scheduleModal, scheduledModal, searchModal, pinsModal, groupInfo, newGroupModal, joinByLink } from '../components/modals.js?v=54';
-import { listArchived, deleteArchived, clearArchived, clearSpyCache, archiveClearedChat, spyMediaUrl, archiveDeleted, rememberMessage } from '../spy.js?v=54';
+import { api, auth } from '../api.js?v=55';
+import { h, fmtTime, fmtDay, uid, bus, toast, copyText } from '../utils.js?v=55';
+import { state, getMsgs, upsert, removeMsg, chatTitle, isSaved } from '../state.js?v=55';
+import { loadChats, syncChat, loadCachedChat, forgetChatCache, markRead, sendTyping, isGhost, nextPollIn, refreshNow } from '../live.js?v=55';
+import { settings, saveSettings } from '../settings.js?v=55';
+import { markLocal, localUnread, isLocalRead } from '../localread.js?v=55';
+import { go, url } from '../router2.js?v=55';
+import { icon, iconButton } from '../icons.js?v=55';
+import { avatar, contextMenu, confirmBox, modal, ibtn } from '../ui.js?v=55';
+import { renderMessage } from '../components/message.js?v=55';
+import { giftModal, pollModal, scheduleModal, scheduledModal, searchModal, pinsModal, groupInfo, newGroupModal, joinByLink } from '../components/modals.js?v=55';
+import { listArchived, deleteArchived, clearArchived, clearSpyCache, archiveClearedChat, spyMediaUrl, archiveDeleted, rememberMessage } from '../spy.js?v=55';
 
 const TTLS = [[0, 'выкл'], [60, '1 мин'], [3600, '1 ч'], [86400, '1 день'], [604800, '1 нед']];
 const clockTime = iso => new Date(iso).toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' });

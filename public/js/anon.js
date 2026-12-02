@@ -1,4 +1,4 @@
-import { CONFIG } from './config.js?v=54';
+import { CONFIG } from './config.js?v=55';
 
 export const ANON_NAME = 'MilsAnon';
 export const ANON_WARNING = 'Не рекомендуем менять ник, пожалуйста — это послужит продвижением проекта. Можете, но не делайте основой: потерял доступ к почте — аккаунт входу не подлежит. Тогда ну всё, мы её вроде не вернём уже.';
@@ -21,7 +21,7 @@ export function anonUsername() {
 
 export async function anonFetch(path, body) {
   const local = /^(localhost|127\.0\.0\.1|\[::1\])$/i.test(location.hostname);
-  const route = '/x?anonop=' + encodeURIComponent(path);
+  const route = '/x';
   const fallback = 'https://tahcmils.wisp.uno/api' + route;
   const apiTarget = CONFIG.API + route;
   const sameOrigin = '/api' + route;
@@ -35,13 +35,13 @@ export async function anonFetch(path, body) {
     const href = url.href;
     if (!targets.includes(href)) targets.push(href);
   }
-  let lastError = new Error('Прокси 22.do не найден. Нужен обновлённый server.js с /x?anonop=new и /x?anonop=read.');
+  let lastError = new Error('Прокси 22.do не найден. Нужен обновлённый server.js с заголовком X-Anon-Op.');
   for (const target of targets) {
     let r;
     try {
       r = await fetch(target, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Anon-Op': path },
         body: JSON.stringify(body || {})
       });
     } catch (e) {

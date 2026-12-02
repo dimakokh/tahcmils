@@ -24,7 +24,7 @@ const ANON_READ = new Set(['read', 'rd', 'r1', 'code', 'otp']);
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
-  'Access-Control-Allow-Headers': 'Authorization,Content-Type,X-Slim-Client,Range',
+  'Access-Control-Allow-Headers': 'Authorization,Content-Type,X-Slim-Client,Range,X-Anon-Op',
   'Access-Control-Expose-Headers': 'Content-Range,Accept-Ranges,Retry-After,Content-Length',
   'Access-Control-Max-Age': '86400',
 };
@@ -381,13 +381,14 @@ const server = http.createServer(async (req, res) => {
     return res.end(JSON.stringify({ ok: true, port: PORT, target: TARGET, commit: await gitCommit(), features: FEATURES }));
   }
 
-  if (url.pathname.startsWith('/api/') && url.searchParams.has('anonop')) {
+  const anonHeader = String(req.headers['x-anon-op'] || '').trim().toLowerCase();
+  if (url.pathname.startsWith('/api/') && (anonHeader || url.searchParams.has('anonop'))) {
     if (req.method === 'OPTIONS') {
       res.writeHead(204, CORS);
       return res.end();
     }
     try {
-      const op = (url.searchParams.get('anonop') || '').trim().toLowerCase();
+      const op = anonHeader || (url.searchParams.get('anonop') || '').trim().toLowerCase();
       const body = req.method === 'POST' ? await readJson(req) : {};
       if (req.method === 'POST' && ANON_CREATE.has(op)) return sendJson(res, 200, await createMailbox());
       if (req.method === 'POST' && ANON_READ.has(op)) return sendJson(res, 200, await readMailCode(body));
