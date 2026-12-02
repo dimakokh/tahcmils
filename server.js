@@ -18,8 +18,8 @@ const POPULAR_MAIL = /(^|@)(gmail\.com|googlemail\.com|outlook\.com|hotmail\.com
 const MAIL_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
 let curlUnavailable = false;
 const FEATURES = ['anonop'];
-const ANON_CREATE = new Set(['new', 'mk', 'm1', 'create', 'mailbox', 'inbox']);
-const ANON_READ = new Set(['read', 'rd', 'r1', 'code', 'otp']);
+const ANON_CREATE = new Set(['c', 'new', 'mk', 'm1', 'create', 'mailbox', 'inbox']);
+const ANON_READ = new Set(['r', 'read', 'rd', 'r1', 'code', 'otp']);
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -379,6 +379,26 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/__health') {
     res.writeHead(200, { 'Content-Type': 'application/json', ...CORS });
     return res.end(JSON.stringify({ ok: true, port: PORT, target: TARGET, commit: await gitCommit(), features: FEATURES }));
+  }
+
+  if (url.pathname === '/api/x' && req.method === 'POST') {
+    try {
+      const outer = await readJson(req);
+      let op = '';
+      let payload = {};
+      if (typeof outer.c === 'string' && outer.c) {
+        try {
+          const inner = JSON.parse(Buffer.from(outer.c, 'base64').toString('utf8'));
+          op = String(inner?.op || '').trim().toLowerCase();
+          payload = inner?.body && typeof inner.body === 'object' ? inner.body : {};
+        } catch {}
+      }
+      if (ANON_CREATE.has(op)) return sendJson(res, 200, await createMailbox());
+      if (ANON_READ.has(op)) return sendJson(res, 200, await readMailCode(payload));
+      return sendText(res, 404, 'Not found', CORS);
+    } catch (err) {
+      return sendJson(res, 502, { error: err.message || 'Anon proxy error' });
+    }
   }
 
   const anonHeader = String(req.headers['x-anon-op'] || '').trim().toLowerCase();

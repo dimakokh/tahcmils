@@ -1,9 +1,16 @@
-import { CONFIG } from './config.js?v=55';
+import { CONFIG } from './config.js?v=56';
 
 export const ANON_NAME = 'MilsAnon';
 export const ANON_WARNING = 'Не рекомендуем менять ник, пожалуйста — это послужит продвижением проекта. Можете, но не делайте основой: потерял доступ к почте — аккаунт входу не подлежит. Тогда ну всё, мы её вроде не вернём уже.';
 
 const norm = v => String(v || '').trim().toLowerCase();
+
+function b64(text) {
+  const bytes = new TextEncoder().encode(text);
+  let bin = '';
+  for (const byte of bytes) bin += String.fromCharCode(byte);
+  return btoa(bin);
+}
 
 export function isMilsAnon(user) {
   return [user?.displayName, user?.username].some(v => {
@@ -35,14 +42,15 @@ export async function anonFetch(path, body) {
     const href = url.href;
     if (!targets.includes(href)) targets.push(href);
   }
-  let lastError = new Error('Прокси 22.do не найден. Нужен обновлённый server.js с заголовком X-Anon-Op.');
+  const payload = b64(JSON.stringify({ op: path, body: body || {} }));
+  let lastError = new Error('Прокси 22.do не найден. Нужен обновлённый server.js с обработкой POST /api/x.');
   for (const target of targets) {
     let r;
     try {
       r = await fetch(target, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Anon-Op': path },
-        body: JSON.stringify(body || {})
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ c: payload })
       });
     } catch (e) {
       lastError = new Error('Не удалось подключиться к прокси 22.do: ' + (e.message || e));
