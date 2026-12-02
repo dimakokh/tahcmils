@@ -1,5 +1,5 @@
 // Точные локальные отметки для конкретных сообщений, хранящиеся только в этом браузере.
-import { settings } from './settings.js?v=51';
+import { settings } from './settings.js?v=52';
 
 const KEY = 'tm_localread_v2';
 let data = {};

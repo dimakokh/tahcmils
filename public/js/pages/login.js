@@ -1,9 +1,9 @@
-import { api, auth } from '../api.js?v=51';
-import { CONFIG } from '../config.js?v=51';
-import { h, bus, copyText } from '../utils.js?v=51';
-import { icon } from '../icons.js?v=51';
-import { endAddAccount, isAddMode } from '../accounts.js?v=51';
-import { go, url } from '../router2.js?v=51';
+import { api, auth } from '../api.js?v=52';
+import { CONFIG } from '../config.js?v=52';
+import { h, bus, copyText } from '../utils.js?v=52';
+import { icon } from '../icons.js?v=52';
+import { endAddAccount, isAddMode } from '../accounts.js?v=52';
+import { go, url } from '../router2.js?v=52';
 
 export function mount(root) {
   let username = '', loginToken = null;

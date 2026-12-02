@@ -346,13 +346,15 @@ const server = http.createServer(async (req, res) => {
     return res.end(JSON.stringify({ ok: true, port: PORT, target: TARGET }));
   }
 
-  if (url.pathname.startsWith('/api/anon/')) {
+  if (url.pathname === '/api/anon' || url.pathname.startsWith('/api/anon/')) {
     if (req.method === 'OPTIONS') {
       res.writeHead(204, CORS);
       return res.end();
     }
     try {
-      const action = url.pathname.slice('/api/anon/'.length).replace(/\/+$/, '');
+      const action = url.pathname === '/api/anon'
+        ? (url.searchParams.get('op') || '')
+        : url.pathname.slice('/api/anon/'.length).replace(/\/+$/, '');
       const body = req.method === 'POST' ? await readJson(req) : {};
       if ((action === 'mk' || action === 'inbox' || action === 'mailbox') && req.method === 'POST') return sendJson(res, 200, await createMailbox());
       if ((action === 'rd' || action === 'otp' || action === 'code') && req.method === 'POST') return sendJson(res, 200, await readMailCode(body));

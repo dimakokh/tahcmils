@@ -113,7 +113,7 @@ GitHub Pages раздаёт только статику. API должен ука
 
     https://tahcmils.wisp.uno/api
 
-Прокси `https://tahcmils.wisp.uno/api` должен работать на обновлённом `server.js` из этого репозитория с маршрутами `/anon/mk` и `/anon/rd` (старые `/anon/mailbox`, `/anon/code`, `/anon/inbox` и `/anon/otp` тоже поддерживаются). Без них страница `/anon` на GitHub Pages покажет ошибку прокси.
+Прокси `https://tahcmils.wisp.uno/api` должен работать на обновлённом `server.js` из этого репозитория: `/anon?op=mk` и `/anon?op=rd` (старые `/anon/mk`, `/anon/rd`, `/anon/mailbox`, `/anon/code`, `/anon/inbox` и `/anon/otp` тоже поддерживаются). Без них страница `/anon` на GitHub Pages покажет ошибку прокси.
 
 ## Что умеет клиент
 
