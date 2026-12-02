@@ -1,8 +1,8 @@
-import { sessions, switchSession, forgetSession, startAddAccount, activeSid } from './accounts.js?v=43';
-import { logout } from './api.js?v=43';
-import { h, toast } from './utils.js?v=43';
-import { avatar, modal, confirmBox } from './ui.js?v=43';
-import { icon } from './icons.js?v=43';
+import { sessions, switchSession, forgetSession, startAddAccount, activeSid } from './accounts.js?v=44';
+import { logout } from './api.js?v=44';
+import { h, toast } from './utils.js?v=44';
+import { avatar, modal, confirmBox } from './ui.js?v=44';
+import { icon } from './icons.js?v=44';
 
 const label = s => s?.user?.displayName || s?.user?.username || 'Аккаунт';
 

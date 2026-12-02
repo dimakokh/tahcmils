@@ -260,3 +260,7 @@ html,body{max-width:100%;overflow-x:hidden}
 .acc-del{width:34px;height:34px;background:none;flex:none;opacity:.7}
 .acc-del:hover{opacity:1;background:var(--surface2)}
 @media(max-width:600px){.rail .acc-btn{width:46px;height:46px}}
+
+/* Регистрация: поля-подписи и код восстановления */
+.field>span{font-size:13px;color:var(--muted)}
+.recovery-code{font:600 16px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.06em;background:var(--field);border:1px solid var(--line);border-radius:12px;padding:12px;text-align:center;word-break:break-all;user-select:all;cursor:text}

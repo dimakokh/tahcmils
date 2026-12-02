@@ -1,8 +1,16 @@
-import { CONFIG } from './config.js?v=43';
-import { bus } from './utils.js?v=43';
-import { AUTH_KEY, normalizeSession, rememberSession, forgetSession, sessions, switchSession } from './accounts.js?v=43';
+import { CONFIG } from './config.js?v=44';
+import { bus } from './utils.js?v=44';
+import { AUTH_KEY, normalizeSession, rememberSession, forgetSession, sessions, switchSession } from './accounts.js?v=44';
 
 const KEY = AUTH_KEY;
+// Маршруты без входа: не отправляем им токен даже при добавлении второго аккаунта.
+const PUBLIC_AUTH = new Set([
+  '/auth/login/request-code', '/auth/login/confirm-code', '/auth/login',
+  '/auth/email/request-code', '/auth/email/confirm-code', '/auth/register',
+  '/auth/password/request-code', '/auth/password/check-code',
+  '/auth/password/reset-with-code', '/auth/password/reset-with-code-email'
+]);
+const isPublicAuth = path => PUBLIC_AUTH.has(path.split('?')[0]) || path.startsWith('/auth/qr/');
 
 function readActive() {
   try { return normalizeSession(JSON.parse(localStorage.getItem(KEY) || 'null')); } catch { return null; }
@@ -54,7 +62,7 @@ function refresh() {
 export async function api(method, path, body) {
   const send = () => {
     const headers = { 'X-Slim-Client': CONFIG.CLIENT };
-    if (auth.data) headers.Authorization = 'Bearer ' + auth.data.accessToken;
+    if (auth.data && !isPublicAuth(path)) headers.Authorization = 'Bearer ' + auth.data.accessToken;
     let b;
     if (body instanceof FormData) b = body;
     else if (body !== undefined) { headers['Content-Type'] = 'application/json'; b = JSON.stringify(body); }

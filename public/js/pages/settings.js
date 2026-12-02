@@ -1,11 +1,11 @@
-import { api, auth, logout } from '../api.js?v=43';
-import { CONFIG } from '../config.js?v=43';
-import { settings, saveSettings } from '../settings.js?v=43';
-import { h, fmtTime, toast } from '../utils.js?v=43';
-import { avatar, modal } from '../ui.js?v=43';
-import { icon } from '../icons.js?v=43';
-import { sessions, startAddAccount } from '../accounts.js?v=43';
-import { openAccounts } from '../accountpanel.js?v=43';
+import { api, auth, logout } from '../api.js?v=44';
+import { CONFIG } from '../config.js?v=44';
+import { settings, saveSettings } from '../settings.js?v=44';
+import { h, fmtTime, toast } from '../utils.js?v=44';
+import { avatar, modal } from '../ui.js?v=44';
+import { icon } from '../icons.js?v=44';
+import { sessions, startAddAccount } from '../accounts.js?v=44';
+import { openAccounts } from '../accountpanel.js?v=44';
 
 const WHO = [['everybody', 'Все'], ['contacts', 'Контакты'], ['nobody', 'Никто']];
 const PRIV = [['lastSeen', 'Время визита'], ['photo', 'Фото профиля'], ['bio', 'О себе'], ['messages', 'Кто может писать'], ['groupInvites', 'Приглашения в группы'], ['phone', 'Телефон']];
