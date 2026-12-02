@@ -1,10 +1,10 @@
-import { api, auth } from '../api.js?v=50';
-import { CONFIG } from '../config.js?v=50';
-import { h, bus, copyText } from '../utils.js?v=50';
-import { icon } from '../icons.js?v=50';
-import { endAddAccount, isAddMode } from '../accounts.js?v=50';
-import { go, url } from '../router2.js?v=50';
-import { anonFetch, anonUsername, ANON_NAME } from '../anon.js?v=50';
+import { api, auth } from '../api.js?v=51';
+import { CONFIG } from '../config.js?v=51';
+import { h, bus, copyText } from '../utils.js?v=51';
+import { icon } from '../icons.js?v=51';
+import { endAddAccount, isAddMode } from '../accounts.js?v=51';
+import { go, url } from '../router2.js?v=51';
+import { anonFetch, anonUsername, ANON_NAME } from '../anon.js?v=51';
 
 const PERKS = [
   ['ghost', 'Аватар-призрак и ник MilsAnon — узнаваемо и не похоже на личный аккаунт.'],
@@ -85,7 +85,7 @@ export function mount(root) {
     addLog('Ждём письмо с 6-значным кодом в 22.do…');
     let lastime = 0;
     for (let i = 0; i < 10; i++) {
-      const got = await anonFetch('/otp', { email: mail.email, token: mail.token, uuid: mail.uuid, lastime });
+      const got = await anonFetch('/rd', { email: mail.email, token: mail.token, uuid: mail.uuid, lastime });
       if (got.code) return got.code;
       lastime = Number(got.time) || lastime;
       if (i === 3) addLog('Письмо пока не пришло, продолжаем ждать…');
@@ -151,7 +151,7 @@ export function mount(root) {
     mode = 'register';
     regToken = null;
     addLog('Создаём временную почту 22.do…');
-    mail = await anonFetch('/inbox', {});
+    mail = await anonFetch('/mk', {});
     addLog('Почта: ' + mail.email, 'ok');
     addLog('Запрашиваем код SlimChat…');
     try {
