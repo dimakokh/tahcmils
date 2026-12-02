@@ -1,10 +1,10 @@
-import { api } from '../api.js?v=48';
-import { h, toast, put } from '../utils.js?v=48';
-import { avatar } from '../ui.js?v=48';
-import { go } from '../router2.js?v=48';
-import { loadChats } from '../live.js?v=48';
-import { newGroupModal, joinByLink } from '../components/modals.js?v=48';
-import { icon } from '../icons.js?v=48';
+import { api } from '../api.js?v=49';
+import { h, toast, put } from '../utils.js?v=49';
+import { avatar } from '../ui.js?v=49';
+import { go } from '../router2.js?v=49';
+import { loadChats } from '../live.js?v=49';
+import { newGroupModal, joinByLink } from '../components/modals.js?v=49';
+import { icon } from '../icons.js?v=49';
 
 export function mount(root) {
   const res = h('div', {});

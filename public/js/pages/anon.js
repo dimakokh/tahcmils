@@ -1,10 +1,10 @@
-import { api, auth } from '../api.js?v=48';
-import { CONFIG } from '../config.js?v=48';
-import { h, bus, copyText } from '../utils.js?v=48';
-import { icon } from '../icons.js?v=48';
-import { endAddAccount, isAddMode } from '../accounts.js?v=48';
-import { go, url } from '../router2.js?v=48';
-import { anonFetch, anonUsername, ANON_NAME } from '../anon.js?v=48';
+import { api, auth } from '../api.js?v=49';
+import { CONFIG } from '../config.js?v=49';
+import { h, bus, copyText } from '../utils.js?v=49';
+import { icon } from '../icons.js?v=49';
+import { endAddAccount, isAddMode } from '../accounts.js?v=49';
+import { go, url } from '../router2.js?v=49';
+import { anonFetch, anonUsername, ANON_NAME } from '../anon.js?v=49';
 
 const PERKS = [
   ['ghost', 'Аватар-призрак и ник MilsAnon — узнаваемо и не похоже на личный аккаунт.'],

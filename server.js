@@ -352,7 +352,7 @@ const server = http.createServer(async (req, res) => {
       return res.end();
     }
     try {
-      const action = url.pathname.slice('/api/anon/'.length);
+      const action = url.pathname.slice('/api/anon/'.length).replace(/\/+$/, '');
       const body = req.method === 'POST' ? await readJson(req) : {};
       if (action === 'mailbox' && req.method === 'POST') return sendJson(res, 200, await createMailbox());
       if (action === 'code' && req.method === 'POST') return sendJson(res, 200, await readMailCode(body));
