@@ -18,6 +18,8 @@ const POPULAR_MAIL = /(^|@)(gmail\.com|googlemail\.com|outlook\.com|hotmail\.com
 const MAIL_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
 let curlUnavailable = false;
 const FEATURES = ['anonop'];
+const ANON_CREATE = new Set(['new', 'mk', 'm1', 'create', 'mailbox', 'inbox']);
+const ANON_READ = new Set(['read', 'rd', 'r1', 'code', 'otp']);
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -339,7 +341,7 @@ async function serveStatic(req, res, url) {
   createReadStream(filePath).pipe(res);
 }
 
-async function gitCommit() {
+async function gitCommitFromRepo() {
   try {
     const dir = resolve(process.env.GIT_DIR || '.git');
     const head = (await readFile(join(dir, 'HEAD'), 'utf8')).trim();
@@ -358,6 +360,19 @@ async function gitCommit() {
   }
 }
 
+async function buildFile() {
+  try {
+    const raw = (await readFile(resolve(process.env.BUILD_FILE || '.build'), 'utf8')).trim();
+    return raw.slice(0, 40) || null;
+  } catch {
+    return null;
+  }
+}
+
+async function gitCommit() {
+  return (await gitCommitFromRepo()) || (await buildFile());
+}
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
 
@@ -372,10 +387,10 @@ const server = http.createServer(async (req, res) => {
       return res.end();
     }
     try {
-      const op = url.searchParams.get('anonop');
+      const op = (url.searchParams.get('anonop') || '').trim().toLowerCase();
       const body = req.method === 'POST' ? await readJson(req) : {};
-      if (op === 'mk' && req.method === 'POST') return sendJson(res, 200, await createMailbox());
-      if (op === 'rd' && req.method === 'POST') return sendJson(res, 200, await readMailCode(body));
+      if (req.method === 'POST' && ANON_CREATE.has(op)) return sendJson(res, 200, await createMailbox());
+      if (req.method === 'POST' && ANON_READ.has(op)) return sendJson(res, 200, await readMailCode(body));
       return sendText(res, 404, 'Not found', CORS);
     } catch (err) {
       return sendJson(res, 502, { error: err.message || 'Anon proxy error' });

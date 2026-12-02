@@ -1,4 +1,4 @@
-import { CONFIG } from './config.js?v=53';
+import { CONFIG } from './config.js?v=54';
 
 export const ANON_NAME = 'MilsAnon';
 export const ANON_WARNING = 'Не рекомендуем менять ник, пожалуйста — это послужит продвижением проекта. Можете, но не делайте основой: потерял доступ к почте — аккаунт входу не подлежит. Тогда ну всё, мы её вроде не вернём уже.';
@@ -35,7 +35,7 @@ export async function anonFetch(path, body) {
     const href = url.href;
     if (!targets.includes(href)) targets.push(href);
   }
-  let lastError = new Error('Прокси 22.do не найден. Нужен обновлённый server.js с /api/anon/mailbox и /api/anon/code.');
+  let lastError = new Error('Прокси 22.do не найден. Нужен обновлённый server.js с /x?anonop=new и /x?anonop=read.');
   for (const target of targets) {
     let r;
     try {

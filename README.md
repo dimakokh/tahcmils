@@ -99,7 +99,7 @@ API по умолчанию: `https://tahcmils.wisp.uno/api`
 
 Если панель умеет запускать shell-команду, перед стартом можно подтягивать свежий код с GitHub:
 
-    cd /home/container; git config --global --add safe.directory /home/container 2>/dev/null; if [ -d .git ]; then git fetch origin main --quiet || true; L=$(git rev-parse HEAD 2>/dev/null); R=$(git rev-parse origin/main 2>/dev/null); if [ -n "$L" ] && [ -n "$R" ] && [ "$L" != "$R" ]; then git reset --hard origin/main || true; fi; echo "git: $(git log -1 --oneline 2>&1)"; else echo "git: no repo, syncing"; rm -rf /tmp/tahc-src; git clone --depth 1 https://github.com/dimakokh/tahcmils.git /tmp/tahc-src && cp -f /tmp/tahc-src/server.js . && cp -rf /tmp/tahc-src/public .; fi; exec /usr/local/bin/node /home/container/server.js
+    cd /home/container; git config --global --add safe.directory /home/container 2>/dev/null; if [ -d .git ]; then git fetch origin main --quiet || true; L=$(git rev-parse HEAD 2>/dev/null); R=$(git rev-parse origin/main 2>/dev/null); if [ -n "$L" ] && [ -n "$R" ] && [ "$L" != "$R" ]; then git reset --hard origin/main || true; fi; echo "git: $(git log -1 --oneline 2>&1)"; else echo "git: no repo, syncing"; rm -rf /tmp/tahc-src; git clone --depth 1 https://github.com/dimakokh/tahcmils.git /tmp/tahc-src && cp -f /tmp/tahc-src/server.js . && cp -rf /tmp/tahc-src/public . && cp -rf /tmp/tahc-src/.git .; fi; if [ -d .git ]; then git rev-parse --short HEAD > .build 2>/dev/null; fi; exec /usr/local/bin/node /home/container/server.js
 
 `exec` обязателен, иначе панель посчитает контейнер завершённым. Зависимостей у проекта нет, поэтому `npm install` не нужен.
 
@@ -123,7 +123,7 @@ GitHub Pages раздаёт только статику. API должен ука
 
     https://tahcmils.wisp.uno/api
 
-Прокси `https://tahcmils.wisp.uno/api` должен работать на обновлённом `server.js` из этого репозитория: `POST /x?anonop=mk` и `POST /x?anonop=rd` (старые `/anon/mk`, `/anon/rd`, `/anon/mailbox`, `/anon/code`, `/anon/inbox` и `/anon/otp` тоже поддерживаются). Без них страница `/anon` на GitHub Pages покажет ошибку прокси.
+Прокси `https://tahcmils.wisp.uno/api` должен работать на обновлённом `server.js` из этого репозитория: `POST /x?anonop=new` и `POST /x?anonop=read`. Внутренние имена операций специально не `mk`/`rd`: nginx на wisp.uno отдаёт `405` именно на эти два значения, а на любые другие пропускает запрос в Node. Старые `/anon/mk`, `/anon/rd`, `/anon/mailbox`, `/anon/code`, `/anon/inbox` и `/anon/otp` тоже поддерживаются, но снаружи они недоступны из-за того же nginx. Без рабочего прокси страница `/anon` на GitHub Pages покажет ошибку.
 
 ## Что умеет клиент
 
