@@ -1,4 +1,4 @@
-import { CONFIG } from './config.js?v=47';
+import { CONFIG } from './config.js?v=48';
 
 export const ANON_NAME = 'MilsAnon';
 export const ANON_WARNING = 'Не рекомендуем менять ник, пожалуйста — это послужит продвижением проекта. Можете, но не делайте основой: потерял доступ к почте — аккаунт входу не подлежит. Тогда ну всё, мы её вроде не вернём уже.';
@@ -21,11 +21,20 @@ export function anonUsername() {
 
 export async function anonFetch(path, body) {
   const local = /^(localhost|127\.0\.0\.1|\[::1\])$/i.test(location.hostname);
-  const order = local
-    ? ['/api/anon' + path, CONFIG.API + '/anon' + path]
-    : [CONFIG.API + '/anon' + path, '/api/anon' + path];
-  const targets = [...new Set(order)];
-  let lastError = new Error('Прокси 22.do не найден');
+  const fallback = 'https://tahcmils.wisp.uno/api/anon' + path;
+  const apiTarget = CONFIG.API + '/anon' + path;
+  const sameOrigin = '/api/anon' + path;
+  const candidates = local ? [sameOrigin, apiTarget, fallback] : [apiTarget, fallback, sameOrigin];
+  const targets = [];
+  for (const target of candidates) {
+    if (!target) continue;
+    let url;
+    try { url = new URL(target, location.origin); } catch { continue; }
+    if (!local && url.origin === location.origin) continue;
+    const href = url.href;
+    if (!targets.includes(href)) targets.push(href);
+  }
+  let lastError = new Error('Прокси 22.do не найден. Нужен обновлённый server.js с /api/anon/mailbox и /api/anon/code.');
   for (const target of targets) {
     let r;
     try {
@@ -35,18 +44,17 @@ export async function anonFetch(path, body) {
         body: JSON.stringify(body || {})
       });
     } catch (e) {
-      lastError = e;
+      lastError = new Error('Не удалось подключиться к прокси 22.do: ' + (e.message || e));
       continue;
     }
     let data = null;
     try { data = await r.json(); } catch {}
-    if (r.status === 404 || (!data && r.ok)) {
-      lastError = new Error('Прокси 22.do не найден. Запустите обновлённый server.js.');
+    if (r.status === 404 || r.status === 405 || r.status === 501 || (!data && r.ok)) {
+      lastError = new Error('Прокси 22.do недоступен (' + r.status + ') на ' + target + '. Нужен обновлённый server.js.');
       continue;
     }
     if (!r.ok || data?.error) {
-      const message = data?.error || data?.message || ('Прокси 22.do ответил ' + r.status);
-      throw new Error(message);
+      throw new Error(data?.error || data?.message || ('Прокси 22.do ответил ' + r.status));
     }
     return data;
   }
