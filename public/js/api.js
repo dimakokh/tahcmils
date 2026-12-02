@@ -1,6 +1,6 @@
-import { CONFIG } from './config.js?v=49';
-import { bus } from './utils.js?v=49';
-import { AUTH_KEY, normalizeSession, rememberSession, forgetSession, sessions, switchSession } from './accounts.js?v=49';
+import { CONFIG } from './config.js?v=50';
+import { bus } from './utils.js?v=50';
+import { AUTH_KEY, normalizeSession, rememberSession, forgetSession, sessions, switchSession } from './accounts.js?v=50';
 
 const KEY = AUTH_KEY;
 // Маршруты без входа: не отправляем им токен даже при добавлении второго аккаунта.

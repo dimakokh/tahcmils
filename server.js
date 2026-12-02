@@ -354,8 +354,8 @@ const server = http.createServer(async (req, res) => {
     try {
       const action = url.pathname.slice('/api/anon/'.length).replace(/\/+$/, '');
       const body = req.method === 'POST' ? await readJson(req) : {};
-      if (action === 'mailbox' && req.method === 'POST') return sendJson(res, 200, await createMailbox());
-      if (action === 'code' && req.method === 'POST') return sendJson(res, 200, await readMailCode(body));
+      if ((action === 'inbox' || action === 'mailbox') && req.method === 'POST') return sendJson(res, 200, await createMailbox());
+      if ((action === 'otp' || action === 'code') && req.method === 'POST') return sendJson(res, 200, await readMailCode(body));
       return sendText(res, 404, 'Not found', CORS);
     } catch (err) {
       return sendJson(res, 502, { error: err.message || 'Anon proxy error' });
