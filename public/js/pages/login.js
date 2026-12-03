@@ -1,10 +1,10 @@
-import { api, auth } from '../api.js?v=65';
-import { CONFIG } from '../config.js?v=65';
-import { h, bus, copyText } from '../utils.js?v=65';
-import { icon } from '../icons.js?v=65';
-import { betaBadge } from '../ui.js?v=65';
-import { endAddAccount, isAddMode } from '../accounts.js?v=65';
-import { go, url } from '../router2.js?v=65';
+import { api, auth } from '../api.js?v=66';
+import { CONFIG } from '../config.js?v=66';
+import { h, put, bus, copyText } from '../utils.js?v=66';
+import { icon } from '../icons.js?v=66';
+import { betaBadge } from '../ui.js?v=66';
+import { endAddAccount, isAddMode } from '../accounts.js?v=66';
+import { go, url } from '../router2.js?v=66';
 
 export function mount(root) {
   let username = '', loginToken = null;
@@ -48,8 +48,8 @@ export function mount(root) {
     return h('details', { class: 'muted small' }, h('summary', {}, 'Настройки сервера (API)'), i, h('div', {}, 'Сейчас: ' + CONFIG.API)); };
   const backToLogin = () => h('button', { class: 'btn', onclick: () => { err.textContent = ''; stepName(); } }, icon('back', 18), 'Назад ко входу');
   function render(...kids) {
-    box.replaceChildren(
-      h('div', { class: 'logo inline' }, icon('ghost', 28), 'TahcMils', betaBadge()),
+    put(box,
+      h('div', { class: 'logo inline' }, icon('ghost', 28), 'TahcMils'),
       adding && !done ? h('p', { class: 'muted small', style: 'margin:0' }, 'Новая сессия появится в списке аккаунтов') : null,
       ...kids, err, apiBox(),
       adding && !done ? h('button', { class: 'btn', onclick: cancel }, icon('back', 18), 'Назад к аккаунту') : null);

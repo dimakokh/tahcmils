@@ -1,11 +1,11 @@
-import { api, auth } from '../api.js?v=65';
-import { CONFIG } from '../config.js?v=65';
-import { h, bus, copyText } from '../utils.js?v=65';
-import { icon } from '../icons.js?v=65';
-import { betaBadge } from '../ui.js?v=65';
-import { endAddAccount, isAddMode } from '../accounts.js?v=65';
-import { go, url } from '../router2.js?v=65';
-import { anonFetch, anonUsername, ANON_NAME } from '../anon.js?v=65';
+import { api, auth } from '../api.js?v=66';
+import { CONFIG } from '../config.js?v=66';
+import { h, put, bus, copyText } from '../utils.js?v=66';
+import { icon } from '../icons.js?v=66';
+import { betaBadge } from '../ui.js?v=66';
+import { endAddAccount, isAddMode } from '../accounts.js?v=66';
+import { go, url } from '../router2.js?v=66';
+import { anonFetch, anonUsername, ANON_NAME } from '../anon.js?v=66';
 
 const PERKS = [
   ['ghost', 'Аватар-призрак и ник MilsAnon — узнаваемо и не похоже на личный аккаунт.'],
@@ -87,7 +87,7 @@ export function mount(root) {
       h('p', { class: 'muted small' }, 'Анонимный аккаунт TahcMils на публичной почте mail.tm')));
 
   function render(...kids) {
-    box.replaceChildren(
+    put(box,
       h('button', { class: 'btn anon-back', onclick: leave }, icon('back', 18), auth.data ? 'Назад в чаты' : 'Назад ко входу'),
       hero(),
       ...kids,

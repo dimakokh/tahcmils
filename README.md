@@ -1,4 +1,4 @@
-# TahcMils 👻 (beta) — альтернативный клиент SlimChat
+# TahcMils 👻 — альтернативный клиент SlimChat
 
 Документация API SlimChat: https://slimchat.me/api/
 
