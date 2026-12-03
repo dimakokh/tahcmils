@@ -1,10 +1,10 @@
-import { api, auth } from '../api.js?v=63';
-import { CONFIG } from '../config.js?v=63';
-import { h, bus, copyText } from '../utils.js?v=63';
-import { icon } from '../icons.js?v=63';
-import { endAddAccount, isAddMode } from '../accounts.js?v=63';
-import { go, url } from '../router2.js?v=63';
-import { anonFetch, anonUsername, ANON_NAME } from '../anon.js?v=63';
+import { api, auth } from '../api.js?v=64';
+import { CONFIG } from '../config.js?v=64';
+import { h, bus, copyText } from '../utils.js?v=64';
+import { icon } from '../icons.js?v=64';
+import { endAddAccount, isAddMode } from '../accounts.js?v=64';
+import { go, url } from '../router2.js?v=64';
+import { anonFetch, anonUsername, ANON_NAME } from '../anon.js?v=64';
 
 const PERKS = [
   ['ghost', 'Аватар-призрак и ник MilsAnon — узнаваемо и не похоже на личный аккаунт.'],
@@ -105,6 +105,7 @@ export function mount(root) {
   async function waitCode(attempts = 12) {
     addLog('Ждём письмо с 6-значным кодом в почте mail.tm…');
     let lastime = Number(mail.lastime) || 0;
+    let toldEmpty = false, toldNoCode = false;
     for (let i = 0; i < attempts; i++) {
       const got = await anonFetch('read', { email: mail.email, token: mail.token, uuid: mail.uuid, lastime });
       if (got.code) {
@@ -113,12 +114,18 @@ export function mount(root) {
         return got.code;
       }
       lastime = Number(got.time) || lastime;
-      if (i === 3 && attempts > 4) addLog('Письмо пока не пришло, продолжаем ждать…');
+      if (Number(got.fresh) > 0 && !toldNoCode) {
+        toldNoCode = true;
+        addLog('Письмо в ящике есть, но 6-значный код в нём не распознан. Ждём следующее…', 'bad');
+      } else if (i === 3 && attempts > 4 && !toldEmpty && !toldNoCode) {
+        toldEmpty = true;
+        addLog('Письмо пока не пришло. Ящик ' + mail.email + ' сохранён, продолжаем ждать…');
+      }
       if (i < attempts - 1) await new Promise(resolve => setTimeout(resolve, 8000));
     }
     mail.lastime = lastime;
     storeMail(mail);
-    throw new Error('Код не пришёл за ' + Math.round(attempts * 8) + ' секунд. Почта сохранена — можно нажать «Продолжить» ещё раз без создания нового ящика.');
+    throw new Error('Код не пришёл за ' + Math.round(attempts * 8) + ' секунд. Ящик ' + mail.email + ' сохранён — можно нажать «Продолжить» ещё раз без создания нового.');
   }
 
   function saveMail(patch) {
@@ -130,18 +137,30 @@ export function mount(root) {
     const now = Date.now();
     const waitLeft = Math.ceil((Number(mail.cooldownUntil) - now) / 1000);
     if (waitLeft > 0) {
-      throw new Error('SlimChat ограничил запросы с сервера. Почта ' + mail.email + ' уже сохранена — новую создавать не нужно. Попробуйте через ~' + Math.ceil(waitLeft / 60) + ' мин.');
+      const e = new Error('SlimChat ограничил запросы с сервера. Почта ' + mail.email + ' уже сохранена — новую создавать не нужно. Попробуйте через ~' + Math.ceil(waitLeft / 60) + ' мин.');
+      e.retryAfter = waitLeft;
+      throw e;
     }
 
     addLog('Запрашиваем код SlimChat…');
+    const startCooldown = seconds => {
+      const wait = Math.max(1, Number(seconds) || 60);
+      saveMail({ cooldownUntil: Date.now() + wait * 1000 });
+      const e = new Error('SlimChat ограничил запросы с сервера и код не отправил. Почта ' + mail.email + ' сохранена — новую создавать не нужно. Попробуйте через ~' + Math.ceil(wait / 60) + ' мин.');
+      e.retryAfter = wait;
+      return e;
+    };
     try {
-      await api('POST', '/auth/email/request-code', { email: mail.email });
+      const sent = await api('POST', '/auth/email/request-code', { email: mail.email });
+      // SlimChat отвечает HTTP 200 и { retryAfter }, когда код НЕ отправлен.
+      if (sent?.retryAfter) throw startCooldown(sent.retryAfter);
       mode = 'register';
       saveMail({ codeSentAt: Date.now(), cooldownUntil: 0, slimMode: 'register' });
     } catch (e) {
       if (e.code === 'EMAIL_TAKEN') {
         addLog('Почта уже зарегистрирована — входим по коду', 'ok');
         const login = await api('POST', '/auth/login/request-code', { username: mail.email });
+        if (login?.retryAfter) throw startCooldown(login.retryAfter);
         if (!login.sent) throw new Error('У аккаунта есть пароль. MilsAnon входит только в аккаунты без пароля.');
         mode = 'login';
         saveMail({ codeSentAt: Date.now(), cooldownUntil: 0, slimMode: 'login' });

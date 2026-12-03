@@ -207,17 +207,19 @@ async function readMailCode(body) {
   if (!r.status || r.status < 200 || r.status >= 300) throw mailFailure(r, 'Не удалось получить письма');
   const data = mailJson(r) || {};
   const items = Array.isArray(data['hydra:member']) ? data['hydra:member'] : [];
+  let fresh = 0;
   for (const msg of items) {
     const time = Date.parse(msg.createdAt) || 0;
     if (lastime && time && time <= lastime) continue;
     const id = String(msg.id || '');
     if (!id) continue;
+    fresh++;
     const subject = String(msg.subject || '');
     const text = await messageText(id, token, String(msg.intro || ''));
     const code = extractCode(subject) || extractCode(text);
     if (code) return { code, messageId: id, subject, time };
   }
-  return { code: '', time: lastime };
+  return { code: '', time: lastime, count: items.length, fresh };
 }
 
 async function proxy(req, res, url) {

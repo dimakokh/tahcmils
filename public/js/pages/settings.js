@@ -1,12 +1,12 @@
-import { api, auth, logout } from '../api.js?v=63';
-import { CONFIG } from '../config.js?v=63';
-import { settings, saveSettings } from '../settings.js?v=63';
-import { h, fmtTime, toast } from '../utils.js?v=63';
-import { avatar, modal } from '../ui.js?v=63';
-import { icon } from '../icons.js?v=63';
-import { sessions, startAddAccount } from '../accounts.js?v=63';
-import { openAccounts } from '../accountpanel.js?v=63';
-import { go } from '../router2.js?v=63';
+import { api, auth, logout } from '../api.js?v=64';
+import { CONFIG } from '../config.js?v=64';
+import { settings, saveSettings } from '../settings.js?v=64';
+import { h, fmtTime, toast } from '../utils.js?v=64';
+import { avatar, modal } from '../ui.js?v=64';
+import { icon } from '../icons.js?v=64';
+import { sessions, startAddAccount } from '../accounts.js?v=64';
+import { openAccounts } from '../accountpanel.js?v=64';
+import { go } from '../router2.js?v=64';
 
 const WHO = [['everybody', 'Все'], ['contacts', 'Контакты'], ['nobody', 'Никто']];
 const PRIV = [['lastSeen', 'Время визита'], ['photo', 'Фото профиля'], ['bio', 'О себе'], ['messages', 'Кто может писать'], ['groupInvites', 'Приглашения в группы'], ['phone', 'Телефон']];
