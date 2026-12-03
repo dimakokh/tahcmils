@@ -1,4 +1,4 @@
-import { CONFIG } from './config.js?v=62';
+import { CONFIG } from './config.js?v=63';
 
 export const ANON_NAME = 'MilsAnon';
 export const ANON_WARNING = 'Не рекомендуем менять ник, пожалуйста — это послужит продвижением проекта. Можете, но не делайте основой: потерял доступ к почте — аккаунт входу не подлежит. Тогда ну всё, мы её вроде не вернём уже.';

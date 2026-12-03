@@ -1,6 +1,6 @@
-import { CONFIG } from './config.js?v=62';
-import { bus } from './utils.js?v=62';
-import { AUTH_KEY, normalizeSession, rememberSession, forgetSession, sessions, switchSession } from './accounts.js?v=62';
+import { CONFIG } from './config.js?v=63';
+import { bus } from './utils.js?v=63';
+import { AUTH_KEY, normalizeSession, rememberSession, forgetSession, sessions, switchSession } from './accounts.js?v=63';
 
 const KEY = AUTH_KEY;
 // Маршруты без входа: не отправляем им токен даже при добавлении второго аккаунта.
@@ -39,6 +39,9 @@ if (initial) {
 let refreshing = null;
 const RETRY_STATUS = new Set([405, 502, 503, 504]);
 const canFailover = (method, status) => method === 'GET' || method === 'HEAD' || status === 405 || status === 502 || status === 503;
+// Wispbyte отдаёт страницу «Web server isn't running» с кодом 200. Это не ответ API.
+const isOfflinePage = r => r.status === 200 && /text\/html/i.test(r.headers.get('content-type') || '');
+const offlineError = () => Object.assign(new Error('Сервер временно недоступен'), { status: 502 });
 
 export async function apiFetch(path, init = {}) {
   const bases = CONFIG.API_LIST;
@@ -46,10 +49,15 @@ export async function apiFetch(path, init = {}) {
   for (let i = 0; i < bases.length; i++) {
     try {
       const r = await fetch(bases[i] + path, init);
+      if (isOfflinePage(r)) {
+        if (i < bases.length - 1) continue;
+        throw offlineError();
+      }
       if (i < bases.length - 1 && RETRY_STATUS.has(r.status) && canFailover(init.method || 'GET', r.status)) continue;
       return r;
     } catch (e) {
       lastError = e;
+      if (e.status === 502 && i === bases.length - 1) throw e;
     }
   }
   throw lastError || new Error('API недоступен');
@@ -66,6 +74,10 @@ async function send(method, path, body) {
     else if (body !== undefined) { headers['Content-Type'] = 'application/json'; b = JSON.stringify(body); }
     try {
       const r = await fetch(bases[i] + path, { method, headers, body: b });
+      if (isOfflinePage(r)) {
+        if (i < bases.length - 1) continue;
+        throw offlineError();
+      }
       if (i < bases.length - 1 && RETRY_STATUS.has(r.status) && canFailover(method, r.status)) continue;
       return r;
     } catch (e) {
@@ -89,6 +101,7 @@ function refresh() {
             body: JSON.stringify({ refreshToken: auth.data.refreshToken })
           });
         } catch { continue; }
+        if (isOfflinePage(r)) continue;
         if (r.ok) {
           const j = await r.json();
           auth.set({ ...auth.data, accessToken: j.accessToken, refreshToken: j.refreshToken });
@@ -130,6 +143,7 @@ export async function logout(callServer = true) {
     for (const base of CONFIG.API_LIST) {
       try {
         const r = await fetch(base + '/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Slim-Client': CONFIG.CLIENT }, body: JSON.stringify({ refreshToken: rt }) });
+        if (isOfflinePage(r)) continue;
         if (!RETRY_STATUS.has(r.status)) break;
       } catch {}
     }
