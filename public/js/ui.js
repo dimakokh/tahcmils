@@ -1,7 +1,7 @@
-import { h } from './utils.js?v=66';
-import { mediaUrl } from './api.js?v=66';
-import { icon, iconButton } from './icons.js?v=66';
-import { isMilsAnon } from './anon.js?v=66';
+import { h } from './utils.js?v=67';
+import { mediaUrl } from './api.js?v=67';
+import { icon, iconButton } from './icons.js?v=67';
+import { isMilsAnon } from './anon.js?v=67';
 
 const ICONS = { '✚': 'plus', '＋': 'plus', '🔍': 'search', '⋮': 'more', '🗄': 'archive', '✕': 'close', '🔔': 'bell', '🔕': 'bellOff', '⏳': 'clock', '🎁': 'gift', '📊': 'poll', '↩': 'reply', '📌': 'pin', '✎': 'edit', '🗑': 'trash' };
 export const ibtn = (text, title, onclick) => ICONS[text]

@@ -1,20 +1,20 @@
-import { route, go, resolve, url } from './router2.js?v=66';
-import { icon, iconButton } from './icons.js?v=66';
-import { auth, api } from './api.js?v=66';
-import { bus, h } from './utils.js?v=66';
-import { state } from './state.js?v=66';
-import { settings, saveSettings, applyTheme } from './settings.js?v=66';
-import { isAddMode, sessions } from './accounts.js?v=66';
-import { openAccounts } from './accountpanel.js?v=66';
-import { avatar } from './ui.js?v=66';
-import * as live from './live.js?v=66';
-import * as login from './pages/login.js?v=66';
-import * as anon from './pages/anon.js?v=66';
-import * as dialogs from './pages/dialogs.js?v=66';
-import * as profile from './pages/profile.js?v=66';
-import * as me from './pages/me.js?v=66';
-import * as search from './pages/search.js?v=66';
-import * as settingsPage from './pages/settings.js?v=66';
+import { route, go, resolve, url } from './router2.js?v=67';
+import { icon, iconButton } from './icons.js?v=67';
+import { auth, api } from './api.js?v=67';
+import { bus, h } from './utils.js?v=67';
+import { state } from './state.js?v=67';
+import { settings, saveSettings, applyTheme } from './settings.js?v=67';
+import { isAddMode, sessions } from './accounts.js?v=67';
+import { openAccounts } from './accountpanel.js?v=67';
+import { avatar } from './ui.js?v=67';
+import * as live from './live.js?v=67';
+import * as login from './pages/login.js?v=67';
+import * as anon from './pages/anon.js?v=67';
+import * as dialogs from './pages/dialogs.js?v=67';
+import * as profile from './pages/profile.js?v=67';
+import * as me from './pages/me.js?v=67';
+import * as search from './pages/search.js?v=67';
+import * as settingsPage from './pages/settings.js?v=67';
 
 applyTheme();
 const root = document.getElementById('app');
@@ -64,6 +64,7 @@ function ensureShell() {
 }
 
 function show(name, page, ctx) {
+  document.title = name === 'anon' ? 'MilsAnon — beta' : 'TahcMils';
   if (name !== 'login' && name !== 'anon' && !auth.data) return go('/web/login', true);
   if (name === 'login' && auth.data && !isAddMode()) return go('/web/dialogs', true);
   if (cur && cur.name === name && cur.api?.update) { cur.api.update(ctx); return markActive(); }
