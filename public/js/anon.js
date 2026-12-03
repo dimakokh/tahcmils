@@ -1,4 +1,4 @@
-import { CONFIG } from './config.js?v=58';
+import { CONFIG } from './config.js?v=59';
 
 export const ANON_NAME = 'MilsAnon';
 export const ANON_WARNING = 'Не рекомендуем менять ник, пожалуйста — это послужит продвижением проекта. Можете, но не делайте основой: потерял доступ к почте — аккаунт входу не подлежит. Тогда ну всё, мы её вроде не вернём уже.';
@@ -53,7 +53,7 @@ export async function anonFetch(path, body) {
         body: JSON.stringify({ c: payload })
       });
     } catch (e) {
-      lastError = new Error('Не удалось подключиться к прокси 22.do: ' + (e.message || e));
+      lastError = new Error('Не удалось подключиться к прокси mail.tm: ' + (e.message || e));
       continue;
     }
     let data = null;
@@ -69,7 +69,7 @@ export async function anonFetch(path, body) {
       throw e;
     }
     if (!r.ok || data?.error) {
-      throw new Error(data?.error || data?.message || ('Прокси 22.do ответил ' + r.status));
+      throw new Error(data?.error || data?.message || ('Прокси mail.tm ответил ' + r.status));
     }
     return data;
   }
