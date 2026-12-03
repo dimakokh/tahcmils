@@ -1,11 +1,11 @@
-import { api, auth } from '../api.js?v=72';
-import { CONFIG } from '../config.js?v=72';
-import { h, put, bus, copyText } from '../utils.js?v=72';
-import { icon } from '../icons.js?v=72';
-import { betaBadge } from '../ui.js?v=72';
-import { endAddAccount, isAddMode } from '../accounts.js?v=72';
-import { go, url } from '../router2.js?v=72';
-import { anonFetch, anonUsername, anonLog, ANON_NAME } from '../anon.js?v=72';
+import { api, auth } from '../api.js?v=73';
+import { CONFIG } from '../config.js?v=73';
+import { h, put, bus, copyText } from '../utils.js?v=73';
+import { icon } from '../icons.js?v=73';
+import { betaBadge } from '../ui.js?v=73';
+import { endAddAccount, isAddMode } from '../accounts.js?v=73';
+import { go, url } from '../router2.js?v=73';
+import { anonFetch, anonUsername, anonLog, ANON_NAME } from '../anon.js?v=73';
 
 const PERKS = [
   ['ghost', 'Аватар-призрак и ник MilsAnon — узнаваемо и не похоже на личный аккаунт.'],
@@ -16,6 +16,9 @@ const PERKS = [
 
 const MAIL_KEY = 'tm_anon_mail';
 const MAIL_TTL = 24 * 60 * 60 * 1000;
+// SlimChat says the code lives 5 minutes. Treat anything older as expired so
+// an old message in the same mailbox is never submitted as a fresh code.
+const CODE_TTL = 4.5 * 60 * 1000;
 
 function savedMail() {
   try {
@@ -107,21 +110,36 @@ export function mount(root) {
   async function waitCode(attempts = 12) {
     addLog('Ждём письмо с 6-значным кодом в почте mail.tm…');
     let lastime = Number(mail.lastime) || 0;
-    let toldEmpty = false, toldNoCode = false;
+    const sentAt = Number(mail.codeSentAt) || 0;
+    if (sentAt) lastime = Math.max(lastime, sentAt - 30000);
+    let toldEmpty = false, toldNoCode = false, toldStale = false;
     for (let i = 0; i < attempts; i++) {
       const got = await anonFetch('read', { email: mail.email, token: mail.token, uuid: mail.uuid, lastime });
       if (got.code) {
-        mail.lastime = Number(got.time) || lastime;
-        storeMail(mail);
-        return got.code;
-      }
-      lastime = Number(got.time) || lastime;
-      if (Number(got.fresh) > 0 && !toldNoCode) {
-        toldNoCode = true;
-        addLog('Письмо в ящике есть, но 6-значный код в нём не распознан. Ждём следующее…', 'bad');
-      } else if (i === 3 && attempts > 4 && !toldEmpty && !toldNoCode) {
-        toldEmpty = true;
-        addLog('Письмо пока не пришло. Ящик ' + mail.email + ' сохранён, продолжаем ждать…');
+        const time = Number(got.time) || 0;
+        if (time && Date.now() - time > CODE_TTL) {
+          // Old message from a previous request — its code has expired.
+          lastime = Math.max(lastime, time);
+          mail.lastime = lastime;
+          storeMail(mail);
+          if (!toldStale) {
+            toldStale = true;
+            addLog('В ящике лежит старый код, он уже истёк. Ждём новый…', 'bad');
+          }
+        } else {
+          mail.lastime = time || lastime;
+          storeMail(mail);
+          return got.code;
+        }
+      } else {
+        lastime = Number(got.time) || lastime;
+        if (Number(got.fresh) > 0 && !toldNoCode) {
+          toldNoCode = true;
+          addLog('Письмо в ящике есть, но 6-значный код в нём не распознан. Ждём следующее…', 'bad');
+        } else if (i === 3 && attempts > 4 && !toldEmpty && !toldNoCode) {
+          toldEmpty = true;
+          addLog('Письмо пока не пришло. Ящик ' + mail.email + ' сохранён, продолжаем ждать…');
+        }
       }
       if (i < attempts - 1) await new Promise(resolve => setTimeout(resolve, 8000));
     }
@@ -177,12 +195,15 @@ export function mount(root) {
 
   async function obtainCode() {
     const waitLeft = Math.ceil((Number(mail.cooldownUntil) - Date.now()) / 1000);
-    if (mail.codeSentAt && waitLeft <= 0) {
+    const codeAge = Date.now() - Number(mail.codeSentAt || 0);
+    if (mail.codeSentAt && waitLeft <= 0 && codeAge < CODE_TTL) {
       addLog('Код уже запрашивали раньше — сначала проверяем ящик…');
       try { return await waitCode(3); }
       catch { addLog('Письма нет — запрашиваем код заново…'); }
     } else if (waitLeft > 0) {
       addLog('Почту не опрашиваем: прошлый запрос не отправил код. Пробуем серверы…', 'bad');
+    } else if (mail.codeSentAt) {
+      addLog('Прошлый код уже истёк — запрашиваем новый…');
     }
     try {
       await requestSlimCode();

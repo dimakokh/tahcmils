@@ -14,7 +14,7 @@ const MAIL_RELAY = (process.env.MAIL_RELAY || '').replace(/\/+$/, '');
 const MAIL_API = MAIL_RELAY || MAIL_BASE;
 const PORT = Number(process.env.SERVER_PORT || process.env.PORT || 17471);
 const ROOT = resolve(process.env.PUBLIC_DIR || './public');
-const FEATURES = ['anonop', 'mailtm'];
+const FEATURES = ['anonop', 'mailtm', 'mailread2'];
 const ANON_CREATE = new Set(['c', 'new', 'mk', 'm1', 'create', 'mailbox', 'inbox']);
 const ANON_READ = new Set(['r', 'read', 'rd', 'r1', 'code', 'otp']);
 
@@ -206,7 +206,9 @@ async function readMailCode(body) {
   if (r.status === 401) throw new Error('Сессия ящика истекла, создайте ящик заново');
   if (!r.status || r.status < 200 || r.status >= 300) throw mailFailure(r, 'Не удалось получить письма');
   const data = mailJson(r) || {};
-  const items = Array.isArray(data['hydra:member']) ? data['hydra:member'] : [];
+  // mail.tm answers a plain JSON array for Accept: application/json and a
+  // Hydra collection for other Accept values. Support both shapes.
+  const items = Array.isArray(data) ? data : (Array.isArray(data['hydra:member']) ? data['hydra:member'] : []);
   let fresh = 0;
   for (const msg of items) {
     const time = Date.parse(msg.createdAt) || 0;
@@ -215,8 +217,14 @@ async function readMailCode(body) {
     if (!id) continue;
     fresh++;
     const subject = String(msg.subject || '');
-    const text = await messageText(id, token, String(msg.intro || ''));
-    const code = extractCode(subject) || extractCode(text);
+    const intro = String(msg.intro || '');
+    // The list already carries subject/intro. Extract there first so a normal
+    // read costs one mail.tm request instead of one per message.
+    let code = extractCode(subject) || extractCode(intro);
+    if (!code) {
+      const text = await messageText(id, token, intro);
+      code = extractCode(text);
+    }
     if (code) return { code, messageId: id, subject, time };
   }
   return { code: '', time: lastime, count: items.length, fresh };
