@@ -1,4 +1,4 @@
-import { CONFIG } from './config.js?v=59';
+import { CONFIG } from './config.js?v=60';
 
 export const ANON_NAME = 'MilsAnon';
 export const ANON_WARNING = 'Не рекомендуем менять ник, пожалуйста — это послужит продвижением проекта. Можете, но не делайте основой: потерял доступ к почте — аккаунт входу не подлежит. Тогда ну всё, мы её вроде не вернём уже.';
@@ -29,10 +29,13 @@ export function anonUsername() {
 export async function anonFetch(path, body) {
   const local = /^(localhost|127\.0\.0\.1|\[::1\])$/i.test(location.hostname);
   const route = '/x';
-  const fallback = 'https://tahcmils.wisp.uno/api' + route;
+  const mirrors = [
+    'https://tahcmils.wispbyte.app/api' + route,
+    'https://tahcmils.wisp.uno/api' + route
+  ];
   const apiTarget = CONFIG.API + route;
   const sameOrigin = '/api' + route;
-  const candidates = local ? [sameOrigin, apiTarget, fallback] : [apiTarget, fallback, sameOrigin];
+  const candidates = local ? [sameOrigin, ...mirrors] : [apiTarget, ...mirrors, sameOrigin];
   const targets = [];
   for (const target of candidates) {
     if (!target) continue;
@@ -42,23 +45,44 @@ export async function anonFetch(path, body) {
     const href = url.href;
     if (!targets.includes(href)) targets.push(href);
   }
+
   const payload = b64(JSON.stringify({ op: path, body: body || {} }));
-  let lastError = new Error('Прокси mail.tm не найден. Нужен обновлённый server.js с обработкой POST /api/x.');
+  const readJson = async r => {
+    try { return await r.json(); } catch { return null; }
+  };
+  const retryable = r => r.status === 404 || r.status === 405 || r.status === 501;
+
+  let lastError = new Error('Прокси mail.tm не найден. Нужен обновлённый server.js с обработкой GET /api/x?c=…');
+
   for (const target of targets) {
-    let r;
+    const getUrl = target + (target.includes('?') ? '&' : '?') + 'c=' + encodeURIComponent(payload) + '&_=' + Math.random().toString(36).slice(2);
+
+    let res = null;
     try {
-      r = await fetch(target, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ c: payload })
-      });
+      const r = await fetch(getUrl, { method: 'GET', cache: 'no-store', headers: { Accept: 'application/json' } });
+      res = { r, data: await readJson(r) };
     } catch (e) {
       lastError = new Error('Не удалось подключиться к прокси mail.tm: ' + (e.message || e));
-      continue;
     }
-    let data = null;
-    try { data = await r.json(); } catch {}
-    if (r.status === 404 || r.status === 405 || r.status === 501 || (!data && r.ok)) {
+
+    if (!res || (retryable(res.r) && !res.data)) {
+      try {
+        const r = await fetch(target, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ c: payload })
+        });
+        const posted = { r, data: await readJson(r) };
+        if (!res || posted.r.ok || !retryable(res.r)) res = posted;
+      } catch (e) {
+        lastError = new Error('Не удалось подключиться к прокси mail.tm: ' + (e.message || e));
+      }
+    }
+
+    if (!res) continue;
+    const { r, data } = res;
+
+    if (retryable(r) || (!data && r.ok)) {
       lastError = new Error('Прокси mail.tm недоступен (' + r.status + ') на ' + target + '. Нужен обновлённый server.js.');
       continue;
     }
@@ -70,6 +94,10 @@ export async function anonFetch(path, body) {
     }
     if (!r.ok || data?.error) {
       throw new Error(data?.error || data?.message || ('Прокси mail.tm ответил ' + r.status));
+    }
+    if (!data) {
+      lastError = new Error('Прокси mail.tm вернул пустой ответ на ' + target + '.');
+      continue;
     }
     return data;
   }

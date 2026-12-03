@@ -1,11 +1,11 @@
-import { h, fmtTime } from '../utils.js?v=58';
-import { mediaUrl } from '../api.js?v=58';
-import { giftById } from '../gifts.js?v=58';
-import { go } from '../router2.js?v=58';
-import { avatar } from '../ui.js?v=58';
-import { icon } from '../icons.js?v=58';
-import { isLocalRead } from '../localread.js?v=58';
-import { formatText } from '../format.js?v=58';
+import { h, fmtTime } from '../utils.js?v=60';
+import { mediaUrl } from '../api.js?v=60';
+import { giftById } from '../gifts.js?v=60';
+import { go } from '../router2.js?v=60';
+import { avatar } from '../ui.js?v=60';
+import { icon } from '../icons.js?v=60';
+import { isLocalRead } from '../localread.js?v=60';
+import { formatText } from '../format.js?v=60';
 
 export const linkify = text => formatText(text);
 

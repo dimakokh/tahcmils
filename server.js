@@ -62,7 +62,7 @@ function sendText(res, status, text, headers = {}) {
 }
 
 function sendJson(res, status, value) {
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', ...CORS });
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...CORS });
   res.end(JSON.stringify(value));
 }
 
@@ -377,9 +377,15 @@ const server = http.createServer(async (req, res) => {
     return res.end(JSON.stringify({ ok: true, port: PORT, target: TARGET, commit: await gitCommit(), features: FEATURES, mail: { relay: MAIL_RELAY || 'none', base: MAIL_BASE } }));
   }
 
-  if (url.pathname === '/api/x' && req.method === 'POST') {
+  if (url.pathname === '/api/x' && (req.method === 'POST' || req.method === 'GET')) {
     try {
-      const outer = await readJson(req);
+      let outer = {};
+      if (req.method === 'GET') {
+        const c = url.searchParams.get('c') || '';
+        if (c) outer = { c };
+      } else {
+        outer = await readJson(req);
+      }
       let op = '';
       let payload = {};
       if (typeof outer.c === 'string' && outer.c) {

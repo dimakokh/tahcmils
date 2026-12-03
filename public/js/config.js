@@ -1,6 +1,6 @@
-import { safeUrl } from './sanitize.js?v=58';
+import { safeUrl } from './sanitize.js?v=60';
 
-const DEFAULT_API = 'https://tahcmils.wisp.uno/api';
+const DEFAULT_API = 'https://tahcmils.wispbyte.app/api';
 const LEGACY_API = 'https://milschat.dimakokh999.workers.dev/api';
 
 const apiValue = v => {

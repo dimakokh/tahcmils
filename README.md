@@ -18,7 +18,8 @@ API по умолчанию: `https://tahcmils.wisp.uno/api`
     PORT          резервный порт, если SERVER_PORT не задан
     TARGET        upstream, по умолчанию https://slimchat.me
     PUBLIC_DIR    папка статики, по умолчанию ./public
-    MAIL_BASE     upstream 22.do для MilsAnon, по умолчанию https://22.do
+    MAIL_BASE     upstream mail.tm для MilsAnon, по умолчанию https://api.mail.tm
+    MAIL_RELAY    опциональный CORS-релей (Cloudflare Worker) для mail.tm
 
 `server.js` также проксирует WebSocket: `/api/ws` → `wss://slimchat.me/ws`.
 
@@ -138,9 +139,9 @@ Worker просто добавляет CORS и пересылает запрос
 
 GitHub Pages раздаёт только статику. API должен указывать на рабочий прокси, например:
 
-    https://tahcmils.wisp.uno/api
+    https://tahcmils.wispbyte.app/api
 
-Прокси `https://tahcmils.wisp.uno/api` должен работать на обновлённом `server.js` из этого репозитория. Клиент делает `POST /x` с JSON-телом `{"c":"<base64>"}`, внутри которого лежит `{ "op": "new" | "read", "body": {…} }`. Ни операция, ни её имя не видны в URL и заголовках: nginx на wisp.uno отдаёт `405` на `POST` с некоторыми значениями в query и даже на собственный заголовок `X-Anon-Op` с этими значениями, поэтому транспорт держим максимально нейтральным. Query-варианты `?anonop=…`, `/api/anon/*` и заголовок `X-Anon-Op` остались в `server.js` только для отладки. Без рабочего прокси страница `/anon` на GitHub Pages покажет ошибку.
+Прокси `https://tahcmils.wispbyte.app/api` (резерв: `https://tahcmils.wisp.uno/api`) должен работать на обновлённом `server.js` из этого репозитория. Клиент по умолчанию делает `GET /x?c=<base64>&_=<nonce>`, внутри base64 лежит `{ "op": "new" | "read", "body": {…} }`. GET выбран потому, что ingress Wispbyte нестабильно отдаёт `405` на `POST /api/x` с некоторыми телами (nginx, без CORS-заголовков), а GET-запросы проходят стабильно. `POST /x` с телом `{"c":"<base64>"}` остался как резервный вариант: клиент пробует его автоматически, если GET не сработал. Query-варианты `?anonop=…`, `/api/anon/*` и заголовок `X-Anon-Op` остались в `server.js` только для отладки. Без рабочего прокси страница `/anon` на GitHub Pages покажет ошибку.
 
 ## Что умеет клиент
 

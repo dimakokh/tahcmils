@@ -1,16 +1,16 @@
-import { api, auth } from '../api.js?v=58';
-import { CONFIG } from '../config.js?v=58';
-import { h, bus, copyText } from '../utils.js?v=58';
-import { icon } from '../icons.js?v=58';
-import { endAddAccount, isAddMode } from '../accounts.js?v=58';
-import { go, url } from '../router2.js?v=58';
-import { anonFetch, anonUsername, ANON_NAME } from '../anon.js?v=58';
+import { api, auth } from '../api.js?v=60';
+import { CONFIG } from '../config.js?v=60';
+import { h, bus, copyText } from '../utils.js?v=60';
+import { icon } from '../icons.js?v=60';
+import { endAddAccount, isAddMode } from '../accounts.js?v=60';
+import { go, url } from '../router2.js?v=60';
+import { anonFetch, anonUsername, ANON_NAME } from '../anon.js?v=60';
 
 const PERKS = [
   ['ghost', 'Аватар-призрак и ник MilsAnon — узнаваемо и не похоже на личный аккаунт.'],
-  ['shield', 'Не нужна ваша почта: регистрация идёт через временный ящик 22.do.'],
+  ['shield', 'Не нужна ваша почта: регистрация идёт через временный ящик mail.tm.'],
   ['sparkle', 'MilsAnon продвигает TahcMils: таким аккаунтом удобно делиться, не раскрывая себя.'],
-  ['clock', 'Почта 22.do живёт 24 часа. Код и доступ к ящику — публичные, поэтому не храните там ничего важного.']
+  ['clock', 'Почта mail.tm временная и публичная. Код и доступ к ящику — публичные, поэтому не храните там ничего важного.']
 ];
 
 export function mount(root) {
@@ -62,7 +62,7 @@ export function mount(root) {
     h('div', { class: 'anon-ghost' }, icon('ghost', 64)),
     h('div', { class: 'anon-hero-text' },
       h('div', { class: 'logo inline' }, 'MilsAnon'),
-      h('p', { class: 'muted small' }, 'Анонимный аккаунт TahcMils на публичной почте 22.do')));
+      h('p', { class: 'muted small' }, 'Анонимный аккаунт TahcMils на публичной почте mail.tm')));
 
   function render(...kids) {
     box.replaceChildren(
@@ -150,7 +150,7 @@ export function mount(root) {
   async function start() {
     mode = 'register';
     regToken = null;
-    addLog('Создаём временную почту 22.do…');
+    addLog('Создаём временную почту mail.tm…');
     mail = await anonFetch('new', {});
     addLog('Почта: ' + mail.email, 'ok');
     addLog('Запрашиваем код SlimChat…');
@@ -163,7 +163,7 @@ export function mount(root) {
       if (!login.sent) throw new Error('У аккаунта есть пароль. MilsAnon входит только в аккаунты без пароля.');
       mode = 'login';
     }
-    addLog('Код отправлен. Читаем письмо из 22.do автоматически…', 'ok');
+    addLog('Код отправлен. Читаем письмо из mail.tm автоматически…', 'ok');
     const code = await waitCode();
     addLog('Код найден автоматически', 'ok');
     await confirmCode(code, '');
@@ -172,8 +172,8 @@ export function mount(root) {
   const stepDone = (code, created) => render(
     h('p', {}, created ? 'Аккаунт MilsAnon создан' : 'Вход в MilsAnon выполнен'),
     h('p', { class: 'muted small' }, created
-      ? 'Почта 22.do живёт 24 часа. Если потеряете к ней доступ, войти в аккаунт по коду не получится — сохраните код восстановления отдельно.'
-      : 'Почта 22.do живёт 24 часа. Если потеряете к ней доступ, вход по коду из ящика больше не сработает.'),
+      ? 'Почта mail.tm временная и публичная. Если потеряете к ней доступ, войти в аккаунт по коду не получится — сохраните код восстановления отдельно.'
+      : 'Почта mail.tm временная и публичная. Если потеряете к ней доступ, вход по коду из ящика больше не сработает.'),
     code ? h('div', { class: 'recovery-code', tabindex: '0' }, code) : created ? h('p', { class: 'muted' }, 'Сервер не вернул код восстановления. Новый можно выпустить в настройках.') : null,
     h('div', { class: 'inline' },
       code ? h('button', { class: 'btn', onclick: () => copyText(code) }, icon('copy', 18), 'Скопировать') : null,
