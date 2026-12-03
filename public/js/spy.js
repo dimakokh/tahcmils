@@ -1,10 +1,9 @@
 // Локальный архив удалённых сообщений. Записи остаются только в этом браузере.
 // Удалённые сообщения хранятся в отдельном store и НЕ очищаются автоматически.
-import { auth } from './api.js?v=61';
-import { CONFIG } from './config.js?v=61';
-import { settings } from './settings.js?v=61';
-import { bus } from './utils.js?v=61';
-import { state, chatTitle } from './state.js?v=61';
+import { auth, apiFetch } from './api.js?v=62';
+import { settings } from './settings.js?v=62';
+import { bus } from './utils.js?v=62';
+import { state, chatTitle } from './state.js?v=62';
 
 const DB = 'tahcmils-spy';
 const DELETED_STORE = 'deleted';
@@ -147,7 +146,7 @@ async function preserveMedia(attachments) {
     try {
       const headers = {};
       if (auth.data?.accessToken) headers.Authorization = 'Bearer ' + auth.data.accessToken;
-      const response = await fetch(CONFIG.API + attachment.storageKey, { headers });
+      const response = await apiFetch(attachment.storageKey, { headers });
       if (!response.ok) throw new Error(`media ${response.status}`);
       const blob = await response.blob();
       if (blob.size > MAX_MEDIA_BYTES) {

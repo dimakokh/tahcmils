@@ -1,6 +1,6 @@
-import { CONFIG } from './config.js?v=61';
-import { bus } from './utils.js?v=61';
-import { AUTH_KEY, normalizeSession, rememberSession, forgetSession, sessions, switchSession } from './accounts.js?v=61';
+import { CONFIG } from './config.js?v=62';
+import { bus } from './utils.js?v=62';
+import { AUTH_KEY, normalizeSession, rememberSession, forgetSession, sessions, switchSession } from './accounts.js?v=62';
 
 const KEY = AUTH_KEY;
 // Маршруты без входа: не отправляем им токен даже при добавлении второго аккаунта.
@@ -37,22 +37,67 @@ if (initial) {
 }
 
 let refreshing = null;
+const RETRY_STATUS = new Set([405, 502, 503, 504]);
+const canFailover = (method, status) => method === 'GET' || method === 'HEAD' || status === 405 || status === 502 || status === 503;
+
+export async function apiFetch(path, init = {}) {
+  const bases = CONFIG.API_LIST;
+  let lastError = null;
+  for (let i = 0; i < bases.length; i++) {
+    try {
+      const r = await fetch(bases[i] + path, init);
+      if (i < bases.length - 1 && RETRY_STATUS.has(r.status) && canFailover(init.method || 'GET', r.status)) continue;
+      return r;
+    } catch (e) {
+      lastError = e;
+    }
+  }
+  throw lastError || new Error('API недоступен');
+}
+
+async function send(method, path, body) {
+  const bases = CONFIG.API_LIST;
+  let lastError = null;
+  for (let i = 0; i < bases.length; i++) {
+    const headers = { 'X-Slim-Client': CONFIG.CLIENT };
+    if (auth.data && !isPublicAuth(path)) headers.Authorization = 'Bearer ' + auth.data.accessToken;
+    let b;
+    if (body instanceof FormData) b = body;
+    else if (body !== undefined) { headers['Content-Type'] = 'application/json'; b = JSON.stringify(body); }
+    try {
+      const r = await fetch(bases[i] + path, { method, headers, body: b });
+      if (i < bases.length - 1 && RETRY_STATUS.has(r.status) && canFailover(method, r.status)) continue;
+      return r;
+    } catch (e) {
+      lastError = e;
+      if (i === bases.length - 1) throw e;
+    }
+  }
+  throw lastError || new Error('API недоступен');
+}
+
 function refresh() {
   if (!refreshing) {
     refreshing = (async () => {
       if (!auth.data?.refreshToken) return false;
-      const r = await fetch(CONFIG.API + '/auth/refresh', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Slim-Client': CONFIG.CLIENT },
-        body: JSON.stringify({ refreshToken: auth.data.refreshToken })
-      });
-      if (r.ok) {
-        const j = await r.json();
-        auth.set({ ...auth.data, accessToken: j.accessToken, refreshToken: j.refreshToken });
-        return true;
+      for (const base of CONFIG.API_LIST) {
+        let r;
+        try {
+          r = await fetch(base + '/auth/refresh', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Slim-Client': CONFIG.CLIENT },
+            body: JSON.stringify({ refreshToken: auth.data.refreshToken })
+          });
+        } catch { continue; }
+        if (r.ok) {
+          const j = await r.json();
+          auth.set({ ...auth.data, accessToken: j.accessToken, refreshToken: j.refreshToken });
+          return true;
+        }
+        let j = {}; try { j = await r.json(); } catch {}
+        if (j.error === 'INVALID_REFRESH') logout(false);   // только в этом случае разлогиниваем
+        if (!RETRY_STATUS.has(r.status)) return false;
       }
-      let j = {}; try { j = await r.json(); } catch {}
-      if (j.error === 'INVALID_REFRESH') logout(false);   // только в этом случае разлогиниваем
       return false;
     })().finally(() => { refreshing = null; });
   }
@@ -60,17 +105,9 @@ function refresh() {
 }
 
 export async function api(method, path, body) {
-  const send = () => {
-    const headers = { 'X-Slim-Client': CONFIG.CLIENT };
-    if (auth.data && !isPublicAuth(path)) headers.Authorization = 'Bearer ' + auth.data.accessToken;
-    let b;
-    if (body instanceof FormData) b = body;
-    else if (body !== undefined) { headers['Content-Type'] = 'application/json'; b = JSON.stringify(body); }
-    return fetch(CONFIG.API + path, { method, headers, body: b });
-  };
-  let r = await send();
+  let r = await send(method, path, body);
   if (r.status === 401 && auth.data?.refreshToken && !path.startsWith('/auth/')) {
-    if (await refresh()) r = await send();
+    if (await refresh()) r = await send(method, path, body);
   }
   if (r.status === 204) return null;
   let j = null; try { j = await r.json(); } catch {}
@@ -90,7 +127,12 @@ export async function logout(callServer = true) {
   const data = auth.data;
   const rt = data?.refreshToken, id = data?.sid;
   if (callServer && rt) {
-    try { await fetch(CONFIG.API + '/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Slim-Client': CONFIG.CLIENT }, body: JSON.stringify({ refreshToken: rt }) }); } catch {}
+    for (const base of CONFIG.API_LIST) {
+      try {
+        const r = await fetch(base + '/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Slim-Client': CONFIG.CLIENT }, body: JSON.stringify({ refreshToken: rt }) });
+        if (!RETRY_STATUS.has(r.status)) break;
+      } catch {}
+    }
   }
   auth.set(null);
   if (id) forgetSession(id);
@@ -107,7 +149,7 @@ export function mediaUrl(p) {
   if (!p) return Promise.resolve(null);
   if (!auth.data) return Promise.reject(new Error('no session'));
   if (!blobs.has(p)) {
-    blobs.set(p, fetch(CONFIG.API + p, { headers: { Authorization: 'Bearer ' + auth.data.accessToken } })
+    blobs.set(p, apiFetch(p, { headers: { Authorization: 'Bearer ' + auth.data.accessToken } })
       .then(r => r.ok ? r.blob() : Promise.reject(new Error('media ' + r.status)))
       .then(b => URL.createObjectURL(b))
       .catch(e => { blobs.delete(p); throw e; }));

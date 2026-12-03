@@ -1,12 +1,12 @@
-import { api, auth, logout } from '../api.js?v=61';
-import { CONFIG } from '../config.js?v=61';
-import { settings, saveSettings } from '../settings.js?v=61';
-import { h, fmtTime, toast } from '../utils.js?v=61';
-import { avatar, modal } from '../ui.js?v=61';
-import { icon } from '../icons.js?v=61';
-import { sessions, startAddAccount } from '../accounts.js?v=61';
-import { openAccounts } from '../accountpanel.js?v=61';
-import { go } from '../router2.js?v=61';
+import { api, auth, logout } from '../api.js?v=62';
+import { CONFIG } from '../config.js?v=62';
+import { settings, saveSettings } from '../settings.js?v=62';
+import { h, fmtTime, toast } from '../utils.js?v=62';
+import { avatar, modal } from '../ui.js?v=62';
+import { icon } from '../icons.js?v=62';
+import { sessions, startAddAccount } from '../accounts.js?v=62';
+import { openAccounts } from '../accountpanel.js?v=62';
+import { go } from '../router2.js?v=62';
 
 const WHO = [['everybody', 'Все'], ['contacts', 'Контакты'], ['nobody', 'Никто']];
 const PRIV = [['lastSeen', 'Время визита'], ['photo', 'Фото профиля'], ['bio', 'О себе'], ['messages', 'Кто может писать'], ['groupInvites', 'Приглашения в группы'], ['phone', 'Телефон']];
@@ -63,7 +63,45 @@ export function mount(root) {
   }
   accent.addEventListener('change', e => { saveSettings({ accent: e.target.value }); drawSwatches(); });
   drawSwatches();
-  const api_ = h('input', { class: 'full', value: CONFIG.API, onchange: e => { CONFIG.API = e.target.value; api_.value = CONFIG.API; toast('Адрес API сохранён'); } });
+  const apiPrimary = h('input', { class: 'full', value: CONFIG.API, placeholder: 'https://…/api', onchange: e => {
+    CONFIG.API = e.target.value;
+    apiPrimary.value = CONFIG.API;
+    drawMirrors();
+    toast('Основной API сохранён');
+  } });
+  const apiFallback = h('input', { type: 'checkbox', checked: CONFIG.API_FALLBACK, onchange: e => {
+    CONFIG.API_FALLBACK = e.target.checked;
+    toast(e.target.checked ? 'Резервные серверы включены' : 'Резервные серверы выключены');
+  } });
+  const mirrorInputs = [];
+  const mirrorsBox = h('div', { class: 'list', style: 'gap:8px' });
+
+  const saveMirrors = () => {
+    CONFIG.API_MIRRORS = mirrorInputs.map(input => input.value.trim()).filter(Boolean);
+    toast('Резервные API сохранены');
+  };
+
+  function drawMirrors() {
+    const list = CONFIG.API_MIRRORS;
+    const slots = list.length >= 2 ? list : [...list, ''];
+    mirrorInputs.length = 0;
+    mirrorsBox.replaceChildren(...slots.map((value, index) => {
+      const input = h('input', { class: 'full', value, placeholder: 'https://…/api (резерв ' + (index + 1) + ')', onchange: saveMirrors });
+      mirrorInputs.push(input);
+      return input;
+    }));
+  }
+  drawMirrors();
+
+  const resetApis = h('button', { class: 'btn sm', onclick: () => {
+    CONFIG.API = '';
+    CONFIG.API_MIRRORS = [];
+    CONFIG.API_FALLBACK = true;
+    apiPrimary.value = CONFIG.API;
+    apiFallback.checked = true;
+    drawMirrors();
+    toast('Адреса API сброшены');
+  } }, icon('refresh', 16), 'Сбросить');
 
   function passwordModal() {
     const hasPw = auth.data.user.hasPassword;
@@ -134,8 +172,12 @@ export function mount(root) {
       section('devices', 'Устройства', null, devices,
         h('div', { class: 'set-actions' }, h('button', { class: 'btn', onclick: async () => { try { await api('DELETE', '/auth/devices'); toast('Остальные сеансы завершены'); loadDevices(); } catch (e) { toast(e.message); } } }, icon('devices', 18), 'Завершить остальные'))),
       section('server', 'Сервер', null,
-        api_,
-        h('p', { class: 'muted small' }, 'Свой Node-прокси (/api) или напрямую https://slimchat.me. Cloudflare Worker не рекомендуется.'),
+        h('p', { class: 'muted small' }, 'Основной адрес Node-прокси (/api). Если он недоступен, клиент переключается на резервные — по умолчанию включены.'),
+        apiPrimary,
+        h('p', { class: 'muted small' }, 'Резервные серверы'),
+        mirrorsBox,
+        row('Резервные серверы', 'Переключаться автоматически при ошибках основного', apiFallback),
+        h('div', { class: 'set-actions' }, resetApis),
         h('a', { class: 'set-link', href: 'https://slimchat.me/api/', target: '_blank', rel: 'noopener noreferrer' }, 'Документация API SlimChat ↗')),
       h('div', { class: 'set-actions' }, h('button', { class: 'btn danger', onclick: () => logout() }, icon('logout', 18), 'Выйти из аккаунта'))))));
 
