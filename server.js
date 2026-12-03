@@ -10,6 +10,8 @@ import { Readable } from 'node:stream';
 
 const TARGET = (process.env.TARGET || 'https://slimchat.me').replace(/\/+$/, '');
 const MAIL_BASE = (process.env.MAIL_BASE || 'https://api.mail.tm').replace(/\/+$/, '');
+const MAIL_RELAY = (process.env.MAIL_RELAY || '').replace(/\/+$/, '');
+const MAIL_API = MAIL_RELAY || MAIL_BASE;
 const PORT = Number(process.env.SERVER_PORT || process.env.PORT || 17471);
 const ROOT = resolve(process.env.PUBLIC_DIR || './public');
 const FEATURES = ['anonop', 'mailtm'];
@@ -88,7 +90,7 @@ function curlMail(method, path, body, token) {
     ];
     if (token) args.push('-H', 'Authorization: Bearer ' + token);
     if (method !== 'GET' && method !== 'HEAD') args.push('--data-binary', '@-');
-    args.push('-w', '\n__STATUS__:%{http_code}', MAIL_BASE + path);
+    args.push('-w', '\n__STATUS__:%{http_code}', MAIL_API + path);
     const child = spawn('curl', args, { windowsHide: true });
     let out = '', err = '';
     const fail = (e) => { child.kill(); reject(e); };
@@ -118,7 +120,7 @@ async function mailRequest(method, path, body, token) {
     body: method === 'GET' || method === 'HEAD' ? undefined : JSON.stringify(body || {}),
   };
   try {
-    const r = await fetch(MAIL_BASE + path, init);
+    const r = await fetch(MAIL_API + path, init);
     const text = await r.text().catch(() => '');
     if (r.status !== 502 && r.status !== 504) return { status: r.status, text };
   } catch {}
@@ -351,7 +353,7 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
 
   if (url.pathname === '/__mailtest') {
-    const out = { mail: MAIL_BASE };
+    const out = { mail: MAIL_API, relay: MAIL_RELAY || 'none' };
     const t0 = Date.now();
     try {
       const r = await curlMail('GET', '/domains');
@@ -361,7 +363,7 @@ const server = http.createServer(async (req, res) => {
     }
     const t1 = Date.now();
     try {
-      const r = await fetch(MAIL_BASE + '/domains', { headers: { Accept: 'application/json' } });
+      const r = await fetch(MAIL_API + '/domains', { headers: { Accept: 'application/json' } });
       out.fetch = { status: r.status, ms: Date.now() - t1, body: (await r.text()).slice(0, 120) };
     } catch (err) {
       out.fetch = { error: String(err.message || err) };
@@ -372,7 +374,7 @@ const server = http.createServer(async (req, res) => {
 
   if (url.pathname === '/__health') {
     res.writeHead(200, { 'Content-Type': 'application/json', ...CORS });
-    return res.end(JSON.stringify({ ok: true, port: PORT, target: TARGET, commit: await gitCommit(), features: FEATURES }));
+    return res.end(JSON.stringify({ ok: true, port: PORT, target: TARGET, commit: await gitCommit(), features: FEATURES, mail: { relay: MAIL_RELAY || 'none', base: MAIL_BASE } }));
   }
 
   if (url.pathname === '/api/x' && req.method === 'POST') {

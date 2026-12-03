@@ -81,9 +81,9 @@ API по умолчанию: `https://tahcmils.wisp.uno/api`
 - Код — 6-значный второй фактор; он нужен всегда. Почта 22.do публичная и живёт 24 часа: код может увидеть любой, а после потери ящика вход по коду невозможен.
 - Аккаунт получает имя `MilsAnon`, сгенерированный ник и ghost-аватар в интерфейсе.
 - Если в профиле виден MilsAnon, TahcMils предупреждает перед сменой ника.
-- Для 22.do нужен обновлённый Node-прокси `server.js`: браузер не может обращаться к 22.do напрямую из-за CORS. Адрес 22.do можно переопределить через `MAIL_BASE`.
-- `server.js` обращается к 22.do через `curl` из `PATH`, потому что обычный Node `fetch` Cloudflare блокирует. Установите `curl`, если его нет в системе.
-- 22.do может блокировать IP через Cloudflare. В этом случае `/anon` покажет ошибку прокси; запустите `server.js` на обычном домашнем IP или используйте доступный официальный API 22.do.
+- `server.js` использует почтовый сервис `mail.tm` (API на `https://api.mail.tm`). Браузер не может обращаться к нему напрямую — нет CORS для сторонних origin. Запросы идут через `server.js` (прокси на Node.js).
+- Опционально: можно развернуть Cloudflare Worker `proxy/mail-relay-worker.js` как отдельный CORS-прокси для mail.tm и указать его через `MAIL_RELAY=https://ваш-воркер.workers.dev`. Тогда `server.js` будет ходить на mail.tm через воркер, а не напрямую.
+- 22.do больше не используется (блокировал IP хостингов через Cloudflare).
 
 ## Хостинг
 
@@ -112,6 +112,23 @@ Cloudflare Worker и Cloudflare Pages не рекомендую.
 Их защита может душить и блокировать IP-адреса пользователей, ломать WebSocket и добавлять лишние ограничения. Для нормальной работы используйте собственный Node.js-прокси `server.js`.
 
 Файлы `proxy/worker.js`, `worker/index.js` и `wrangler.toml` оставлены только для совместимости.
+
+### Cloudflare Worker для mail.tm (опционально)
+
+Если `server.js` не может достучаться до `api.mail.tm` (блокировка IP/Cloudflare), можно развернуть отдельный Worker как CORS-прокси:
+
+    cd proxy
+    npm i -g wrangler
+    wrangler deploy mail-relay-worker.js --name mail-relay
+
+Или через Dashboard: Workers → Create Service → вставить код из `proxy/mail-relay-worker.js`.
+
+Полученный URL (например `https://mail-relay.username.workers.dev`) прописать в `server.js` через переменную окружения:
+
+    MAIL_RELAY=https://mail-relay.username.workers.dev node server.js
+
+Worker просто добавляет CORS и пересылает запросы на `https://api.mail.tm`. Это решает проблему, когда IP хостинга `server.js` заблокирован на mail.tm, а IP Cloudflare Workers — нет.
+
 
 ## GitHub Pages
 
