@@ -1,12 +1,12 @@
-import { api, auth, logout } from '../api.js?v=64';
-import { CONFIG } from '../config.js?v=64';
-import { settings, saveSettings } from '../settings.js?v=64';
-import { h, fmtTime, toast } from '../utils.js?v=64';
-import { avatar, modal } from '../ui.js?v=64';
-import { icon } from '../icons.js?v=64';
-import { sessions, startAddAccount } from '../accounts.js?v=64';
-import { openAccounts } from '../accountpanel.js?v=64';
-import { go } from '../router2.js?v=64';
+import { api, auth, logout } from '../api.js?v=65';
+import { CONFIG } from '../config.js?v=65';
+import { settings, saveSettings } from '../settings.js?v=65';
+import { h, fmtTime, toast } from '../utils.js?v=65';
+import { avatar, modal, betaBadge } from '../ui.js?v=65';
+import { icon } from '../icons.js?v=65';
+import { sessions, startAddAccount } from '../accounts.js?v=65';
+import { openAccounts } from '../accountpanel.js?v=65';
+import { go } from '../router2.js?v=65';
 
 const WHO = [['everybody', 'Все'], ['contacts', 'Контакты'], ['nobody', 'Никто']];
 const PRIV = [['lastSeen', 'Время визита'], ['photo', 'Фото профиля'], ['bio', 'О себе'], ['messages', 'Кто может писать'], ['groupInvites', 'Приглашения в группы'], ['phone', 'Телефон']];
@@ -164,7 +164,7 @@ export function mount(root) {
         h('div', { class: 'set-actions' },
           h('button', { class: 'btn', onclick: openAccounts }, icon('users', 18), `Аккаунты (${accountsCount})`),
           h('button', { class: 'btn', onclick: startAddAccount }, icon('plus', 18), 'Добавить аккаунт'),
-          h('button', { class: 'btn', onclick: () => go('/anon') }, icon('ghost', 18), 'MilsAnon'))),
+          h('button', { class: 'btn', onclick: () => go('/anon') }, icon('ghost', 18), 'MilsAnon', betaBadge()))),
       section('lock', 'Безопасность', null,
         h('div', { class: 'set-actions' },
           h('button', { class: 'btn', onclick: passwordModal }, icon('lock', 18), u.hasPassword ? 'Сменить пароль' : 'Установить пароль'),

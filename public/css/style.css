@@ -19,6 +19,7 @@ input[type=checkbox]{width:auto;accent-color:var(--accent)}input[type=color]{pad
 .login-wrap{height:100%;display:grid;place-items:center;padding:16px}
 .login-card{width:100%;max-width:340px;display:flex;flex-direction:column;gap:12px}
 .logo{font-size:28px;font-weight:700;letter-spacing:-.5px}.err{color:var(--danger);min-height:18px;font-size:13px}
+.beta{display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;padding:0 4px;margin-left:5px;border-radius:8px;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent);font-size:10px;font-weight:700;line-height:16px;vertical-align:super;user-select:none}
 .shell{display:grid;grid-template-columns:64px 1fr;height:100%}
 .rail{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 0;border-right:1px solid var(--line)}
 .rail .ibtn{font-size:20px}.rail .ghost{filter:grayscale(1)}.rail .ghost.on{filter:none}

@@ -1,16 +1,16 @@
-import { sessions, switchSession, forgetSession, startAddAccount, activeSid } from './accounts.js?v=64';
-import { logout } from './api.js?v=64';
-import { h, toast } from './utils.js?v=64';
-import { avatar, modal, confirmBox } from './ui.js?v=64';
-import { icon } from './icons.js?v=64';
-import { go } from './router2.js?v=64';
+import { sessions, switchSession, forgetSession, startAddAccount, activeSid } from './accounts.js?v=65';
+import { logout } from './api.js?v=65';
+import { h, toast } from './utils.js?v=65';
+import { avatar, modal, confirmBox, betaBadge } from './ui.js?v=65';
+import { icon } from './icons.js?v=65';
+import { go } from './router2.js?v=65';
 
 const label = s => s?.user?.displayName || s?.user?.username || 'Аккаунт';
 
 export function openAccounts() {
   const body = h('div', {});
   const md = modal('Аккаунты', body, [
-    h('button', { class: 'btn', onclick: () => { md.close(); go('/anon'); } }, icon('ghost', 18), 'MilsAnon'),
+    h('button', { class: 'btn', onclick: () => { md.close(); go('/anon'); } }, icon('ghost', 18), 'MilsAnon', betaBadge()),
     h('button', { class: 'btn primary', onclick: () => { md.close(); startAddAccount(); } }, icon('plus', 18), 'Добавить аккаунт')
   ]);
 

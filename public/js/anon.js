@@ -1,4 +1,4 @@
-import { CONFIG } from './config.js?v=64';
+import { CONFIG } from './config.js?v=65';
 
 export const ANON_NAME = 'MilsAnon';
 export const ANON_WARNING = 'Не рекомендуем менять ник, пожалуйста — это послужит продвижением проекта. Можете, но не делайте основой: потерял доступ к почте — аккаунт входу не подлежит. Тогда ну всё, мы её вроде не вернём уже.';
@@ -46,7 +46,8 @@ export async function anonFetch(path, body) {
   const readJson = async r => {
     try { return await r.json(); } catch { return null; }
   };
-  const retryable = r => r.status === 404 || r.status === 405 || r.status === 501;
+  // 502/503/504 — прокси или mail.tm на этом сервере недоступны: пробуем зеркало.
+  const retryable = r => r.status === 404 || r.status === 405 || r.status === 501 || r.status === 502 || r.status === 503 || r.status === 504;
 
   let lastError = new Error('Прокси mail.tm не найден. Нужен обновлённый server.js с обработкой GET /api/x?c=…');
 
@@ -78,8 +79,14 @@ export async function anonFetch(path, body) {
     if (!res) continue;
     const { r, data } = res;
 
-    if (retryable(r) || (!data && r.ok)) {
-      lastError = new Error('Прокси mail.tm недоступен (' + r.status + ') на ' + target + '. Нужен обновлённый server.js.');
+    if (retryable(r)) {
+      lastError = r.status >= 502 && data?.error
+        ? new Error(data.error)
+        : new Error('Прокси mail.tm недоступен (' + r.status + ') на ' + target + '. Нужен обновлённый server.js.');
+      continue;
+    }
+    if (!data && r.ok) {
+      lastError = new Error('Прокси mail.tm вернул не JSON на ' + target + '.');
       continue;
     }
     if (r.status === 429) {

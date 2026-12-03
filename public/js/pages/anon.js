@@ -1,10 +1,11 @@
-import { api, auth } from '../api.js?v=64';
-import { CONFIG } from '../config.js?v=64';
-import { h, bus, copyText } from '../utils.js?v=64';
-import { icon } from '../icons.js?v=64';
-import { endAddAccount, isAddMode } from '../accounts.js?v=64';
-import { go, url } from '../router2.js?v=64';
-import { anonFetch, anonUsername, ANON_NAME } from '../anon.js?v=64';
+import { api, auth } from '../api.js?v=65';
+import { CONFIG } from '../config.js?v=65';
+import { h, bus, copyText } from '../utils.js?v=65';
+import { icon } from '../icons.js?v=65';
+import { betaBadge } from '../ui.js?v=65';
+import { endAddAccount, isAddMode } from '../accounts.js?v=65';
+import { go, url } from '../router2.js?v=65';
+import { anonFetch, anonUsername, ANON_NAME } from '../anon.js?v=65';
 
 const PERKS = [
   ['ghost', 'Аватар-призрак и ник MilsAnon — узнаваемо и не похоже на личный аккаунт.'],
@@ -82,7 +83,7 @@ export function mount(root) {
   const hero = () => h('div', { class: 'anon-hero' },
     h('div', { class: 'anon-ghost' }, icon('ghost', 64)),
     h('div', { class: 'anon-hero-text' },
-      h('div', { class: 'logo inline' }, 'MilsAnon'),
+      h('div', { class: 'logo inline' }, 'MilsAnon', betaBadge()),
       h('p', { class: 'muted small' }, 'Анонимный аккаунт TahcMils на публичной почте mail.tm')));
 
   function render(...kids) {

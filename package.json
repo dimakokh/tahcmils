@@ -2,6 +2,6 @@
   "name": "tahcmils",
   "version": "1.0.0",
   "type": "module",
-  "description": "TahcMils — альтернативный клиент SlimChat с режимом призрака",
+  "description": "TahcMils (beta) — альтернативный клиент SlimChat с режимом призрака",
   "scripts": { "start": "node server.js" }
 }

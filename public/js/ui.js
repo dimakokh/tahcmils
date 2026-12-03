@@ -1,12 +1,15 @@
-import { h } from './utils.js?v=64';
-import { mediaUrl } from './api.js?v=64';
-import { icon, iconButton } from './icons.js?v=64';
-import { isMilsAnon } from './anon.js?v=64';
+import { h } from './utils.js?v=65';
+import { mediaUrl } from './api.js?v=65';
+import { icon, iconButton } from './icons.js?v=65';
+import { isMilsAnon } from './anon.js?v=65';
 
 const ICONS = { '✚': 'plus', '＋': 'plus', '🔍': 'search', '⋮': 'more', '🗄': 'archive', '✕': 'close', '🔔': 'bell', '🔕': 'bellOff', '⏳': 'clock', '🎁': 'gift', '📊': 'poll', '↩': 'reply', '📌': 'pin', '✎': 'edit', '🗑': 'trash' };
 export const ibtn = (text, title, onclick) => ICONS[text]
   ? iconButton(ICONS[text], title, onclick)
   : h('button', { class: 'ibtn', title, onclick }, text);
+
+// Маленький значок беты рядом с названием проекта.
+export const betaBadge = () => h('span', { class: 'beta', title: 'beta', 'aria-label': 'beta' }, 'β');
 
 export function avatar(url, name, size = 44) {
   const ghost = !url && isMilsAnon({ displayName: name, username: name });
