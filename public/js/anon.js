@@ -1,9 +1,19 @@
-import { CONFIG } from './config.js?v=68';
+import { CONFIG } from './config.js?v=69';
 
 export const ANON_NAME = 'MilsAnon';
 export const ANON_WARNING = 'Не рекомендуем менять ник, пожалуйста — это послужит продвижением проекта. Можете, но не делайте основой: потерял доступ к почте — аккаунт входу не подлежит. Тогда ну всё, мы её вроде не вернём уже.';
 
 const norm = v => String(v || '').trim().toLowerCase();
+
+const anonLog = (...parts) => { try { console.log('%c[anon]', 'color:#0ea5e9;font-weight:600', ...parts); } catch {} };
+const hostOf = target => { try { return new URL(target, location.origin).host; } catch { return target; } };
+const brief = d => {
+  if (!d || typeof d !== 'object') return d;
+  const out = {};
+  for (const k of ['id', 'address', 'code', 'count', 'fresh', 'retryAfter', 'error', 'message']) if (d[k] !== undefined) out[k] = d[k];
+  if (Array.isArray(d.messages)) out.messages = d.messages.length;
+  return Object.keys(out).length ? out : Object.keys(d).slice(0, 8);
+};
 
 function b64(text) {
   const bytes = new TextEncoder().encode(text);
@@ -43,6 +53,7 @@ export async function anonFetch(path, body) {
   }
 
   const payload = b64(JSON.stringify({ op: path, body: body || {} }));
+  anonLog(path, 'серверы:', targets.map(hostOf).join(', '));
   const readJson = async r => {
     try { return await r.json(); } catch { return null; }
   };
@@ -53,25 +64,32 @@ export async function anonFetch(path, body) {
 
   for (const target of targets) {
     const getUrl = target + (target.includes('?') ? '&' : '?') + 'c=' + encodeURIComponent(payload) + '&_=' + Math.random().toString(36).slice(2);
+    const started = Date.now();
+    anonLog(path, '→', hostOf(target), body || '');
 
     let res = null;
     try {
       const r = await fetch(getUrl, { method: 'GET', cache: 'no-store', headers: { Accept: 'application/json' } });
       res = { r, data: await readJson(r) };
+      anonLog(path, '←', r.status, hostOf(target), (Date.now() - started) + 'ms', brief(res.data));
     } catch (e) {
+      anonLog(path, '×', hostOf(target), e.message || e);
       lastError = new Error('Не удалось подключиться к прокси mail.tm: ' + (e.message || e));
     }
 
     if (!res || (retryable(res.r) && !res.data)) {
       try {
+        anonLog(path, '↻ POST', hostOf(target));
         const r = await fetch(target, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ c: payload })
         });
         const posted = { r, data: await readJson(r) };
+        anonLog(path, '↻ POST ←', r.status, hostOf(target), brief(posted.data));
         if (!res || posted.r.ok || !retryable(res.r)) res = posted;
       } catch (e) {
+        anonLog(path, '↻ POST ×', hostOf(target), e.message || e);
         lastError = new Error('Не удалось подключиться к прокси mail.tm: ' + (e.message || e));
       }
     }
@@ -80,6 +98,7 @@ export async function anonFetch(path, body) {
     const { r, data } = res;
 
     if (retryable(r)) {
+      anonLog(path, '…', 'резерв:', r.status, hostOf(target));
       lastError = r.status >= 502 && data?.error
         ? new Error(data.error)
         : new Error('Прокси mail.tm недоступен (' + r.status + ') на ' + target + '. Нужен обновлённый server.js.');
@@ -91,6 +110,7 @@ export async function anonFetch(path, body) {
     }
     if (r.status === 429) {
       const retryAfter = r.headers.get('Retry-After') || '60';
+      anonLog(path, '429', hostOf(target), 'Retry-After', retryAfter);
       const e = new Error('Почтовый сервис ограничил частоту запросов. Подождите ' + retryAfter + ' с.');
       e.retryAfter = Number(retryAfter);
       throw e;
