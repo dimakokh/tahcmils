@@ -1,11 +1,11 @@
-import { api, auth } from '../api.js?v=71';
-import { CONFIG } from '../config.js?v=71';
-import { h, put, bus, copyText } from '../utils.js?v=71';
-import { icon } from '../icons.js?v=71';
-import { betaBadge } from '../ui.js?v=71';
-import { endAddAccount, isAddMode } from '../accounts.js?v=71';
-import { go, url } from '../router2.js?v=71';
-import { anonFetch, anonUsername, anonLog, ANON_NAME } from '../anon.js?v=71';
+import { api, auth } from '../api.js?v=72';
+import { CONFIG } from '../config.js?v=72';
+import { h, put, bus, copyText } from '../utils.js?v=72';
+import { icon } from '../icons.js?v=72';
+import { betaBadge } from '../ui.js?v=72';
+import { endAddAccount, isAddMode } from '../accounts.js?v=72';
+import { go, url } from '../router2.js?v=72';
+import { anonFetch, anonUsername, anonLog, ANON_NAME } from '../anon.js?v=72';
 
 const PERKS = [
   ['ghost', 'Аватар-призрак и ник MilsAnon — узнаваемо и не похоже на личный аккаунт.'],
@@ -184,7 +184,17 @@ export function mount(root) {
     } else if (waitLeft > 0) {
       addLog('Почту не опрашиваем: прошлый запрос не отправил код. Пробуем серверы…', 'bad');
     }
-    await requestSlimCode();
+    try {
+      await requestSlimCode();
+    } catch (e) {
+      if (!e.retryAfter) throw e;
+      // SlimChat говорит «письмо уже отправляли недавно» — значит, код мог прийти.
+      anonLog('SlimChat:', e.message, '— проверяем ящик');
+      addLog('SlimChat сообщил, что письмо уже отправляли недавно. Проверяем ящик…', 'bad');
+      saveMail({ codeSentAt: mail.codeSentAt || Date.now() });
+      try { return await waitCode(5); }
+      catch { throw e; }
+    }
     addLog('Код отправлен. Читаем письмо из mail.tm автоматически…', 'ok');
     return waitCode();
   }
