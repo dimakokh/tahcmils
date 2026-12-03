@@ -1,11 +1,11 @@
-import { api, auth } from '../api.js?v=69';
-import { CONFIG } from '../config.js?v=69';
-import { h, put, bus, copyText } from '../utils.js?v=69';
-import { icon } from '../icons.js?v=69';
-import { betaBadge } from '../ui.js?v=69';
-import { endAddAccount, isAddMode } from '../accounts.js?v=69';
-import { go, url } from '../router2.js?v=69';
-import { anonFetch, anonUsername, ANON_NAME } from '../anon.js?v=69';
+import { api, auth } from '../api.js?v=70';
+import { CONFIG } from '../config.js?v=70';
+import { h, put, bus, copyText } from '../utils.js?v=70';
+import { icon } from '../icons.js?v=70';
+import { betaBadge } from '../ui.js?v=70';
+import { endAddAccount, isAddMode } from '../accounts.js?v=70';
+import { go, url } from '../router2.js?v=70';
+import { anonFetch, anonUsername, anonLog, ANON_NAME } from '../anon.js?v=70';
 
 const PERKS = [
   ['ghost', 'Аватар-призрак и ник MilsAnon — узнаваемо и не похоже на личный аккаунт.'],
@@ -58,6 +58,7 @@ export function mount(root) {
     try { await fn(); }
     catch (e) {
       err.textContent = e.message + (e.retryAfter ? ` (подождите ${e.retryAfter} с)` : '');
+      anonLog('×', e.message, e.retryAfter ? '(подождите ' + e.retryAfter + ' с)' : '');
       addLog(e.message, 'bad');
     }
     finally { busy = false; loading.hidden = true; box.classList.remove('busy'); }
@@ -138,14 +139,14 @@ export function mount(root) {
     const now = Date.now();
     const waitLeft = Math.ceil((Number(mail.cooldownUntil) - now) / 1000);
     if (waitLeft > 0) {
-      const e = new Error('SlimChat ограничил запросы и код не отправил. Почта ' + mail.email + ' уже сохранена — новую создавать не нужно. Попробуйте через ~' + Math.ceil(waitLeft / 60) + ' мин.');
-      e.retryAfter = waitLeft;
-      throw e;
+      anonLog('cooldown', waitLeft + ' с', '— по кнопке всё равно пробуем серверы');
+      addLog('Прошлый запрос упёрся в лимит. Пробуем серверы ещё раз — вдруг у зеркала другой IP…', 'bad');
     }
 
     addLog('Запрашиваем код SlimChat…');
     const startCooldown = seconds => {
       const wait = Math.max(1, Number(seconds) || 60);
+      anonLog('cooldown', wait + ' с');
       saveMail({ cooldownUntil: Date.now() + wait * 1000 });
       const e = new Error('SlimChat ограничил запросы и код не отправил. Почта ' + mail.email + ' сохранена — новую создавать не нужно. Попробуйте через ~' + Math.ceil(wait / 60) + ' мин.');
       e.retryAfter = wait;
@@ -167,20 +168,19 @@ export function mount(root) {
         saveMail({ codeSentAt: Date.now(), cooldownUntil: 0, slimMode: 'login' });
         return;
       }
-      if (e.retryAfter) {
-        const seconds = Math.max(1, Number(e.retryAfter) || 60);
-        saveMail({ cooldownUntil: Date.now() + seconds * 1000 });
-        throw new Error('SlimChat ограничил запросы с сервера. Почта ' + mail.email + ' уже сохранена — новую создавать не нужно. Попробуйте через ~' + Math.ceil(seconds / 60) + ' мин.');
-      }
+      if (e.retryAfter) throw startCooldown(e.retryAfter);
       throw e;
     }
   }
 
   async function obtainCode() {
-    if (mail.codeSentAt) {
+    const waitLeft = Math.ceil((Number(mail.cooldownUntil) - Date.now()) / 1000);
+    if (mail.codeSentAt && waitLeft <= 0) {
       addLog('Код уже запрашивали раньше — сначала проверяем ящик…');
       try { return await waitCode(3); }
       catch { addLog('Письма нет — запрашиваем код заново…'); }
+    } else if (waitLeft > 0) {
+      addLog('Почту не опрашиваем: прошлый запрос не отправил код. Пробуем серверы…', 'bad');
     }
     await requestSlimCode();
     addLog('Код отправлен. Читаем письмо из mail.tm автоматически…', 'ok');

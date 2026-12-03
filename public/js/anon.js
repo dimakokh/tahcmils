@@ -1,16 +1,16 @@
-import { CONFIG } from './config.js?v=69';
+import { CONFIG } from './config.js?v=70';
 
 export const ANON_NAME = 'MilsAnon';
 export const ANON_WARNING = 'Не рекомендуем менять ник, пожалуйста — это послужит продвижением проекта. Можете, но не делайте основой: потерял доступ к почте — аккаунт входу не подлежит. Тогда ну всё, мы её вроде не вернём уже.';
 
 const norm = v => String(v || '').trim().toLowerCase();
 
-const anonLog = (...parts) => { try { console.log('%c[anon]', 'color:#0ea5e9;font-weight:600', ...parts); } catch {} };
+export const anonLog = (...parts) => { try { console.log('%c[anon]', 'color:#0ea5e9;font-weight:600', ...parts); } catch {} };
 const hostOf = target => { try { return new URL(target, location.origin).host; } catch { return target; } };
 const brief = d => {
   if (!d || typeof d !== 'object') return d;
   const out = {};
-  for (const k of ['id', 'address', 'code', 'count', 'fresh', 'retryAfter', 'error', 'message']) if (d[k] !== undefined) out[k] = d[k];
+  for (const k of ['id', 'address', 'code', 'time', 'count', 'fresh', 'retryAfter', 'error', 'message']) if (d[k] !== undefined) out[k] = d[k];
   if (Array.isArray(d.messages)) out.messages = d.messages.length;
   return Object.keys(out).length ? out : Object.keys(d).slice(0, 8);
 };
