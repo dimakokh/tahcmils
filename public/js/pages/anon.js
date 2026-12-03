@@ -1,10 +1,10 @@
-import { api, auth } from '../api.js?v=60';
-import { CONFIG } from '../config.js?v=60';
-import { h, bus, copyText } from '../utils.js?v=60';
-import { icon } from '../icons.js?v=60';
-import { endAddAccount, isAddMode } from '../accounts.js?v=60';
-import { go, url } from '../router2.js?v=60';
-import { anonFetch, anonUsername, ANON_NAME } from '../anon.js?v=60';
+import { api, auth } from '../api.js?v=61';
+import { CONFIG } from '../config.js?v=61';
+import { h, bus, copyText } from '../utils.js?v=61';
+import { icon } from '../icons.js?v=61';
+import { endAddAccount, isAddMode } from '../accounts.js?v=61';
+import { go, url } from '../router2.js?v=61';
+import { anonFetch, anonUsername, ANON_NAME } from '../anon.js?v=61';
 
 const PERKS = [
   ['ghost', 'Аватар-призрак и ник MilsAnon — узнаваемо и не похоже на личный аккаунт.'],
@@ -12,6 +12,26 @@ const PERKS = [
   ['sparkle', 'MilsAnon продвигает TahcMils: таким аккаунтом удобно делиться, не раскрывая себя.'],
   ['clock', 'Почта mail.tm временная и публичная. Код и доступ к ящику — публичные, поэтому не храните там ничего важного.']
 ];
+
+const MAIL_KEY = 'tm_anon_mail';
+const MAIL_TTL = 24 * 60 * 60 * 1000;
+
+function savedMail() {
+  try {
+    const value = JSON.parse(localStorage.getItem(MAIL_KEY) || 'null');
+    if (!value || !value.email || !value.token) return null;
+    if (Date.now() - Number(value.createdAt || 0) > MAIL_TTL) return null;
+    return value;
+  } catch { return null; }
+}
+
+function storeMail(value) {
+  try { localStorage.setItem(MAIL_KEY, JSON.stringify(value)); } catch {}
+}
+
+function dropMail() {
+  try { localStorage.removeItem(MAIL_KEY); } catch {}
+}
 
 export function mount(root) {
   const wasSignedIn = !!auth.data;
@@ -54,6 +74,7 @@ export function mount(root) {
 
   const finish = (r, created) => {
     endAddAccount();
+    dropMail();
     auth.set({ accessToken: r.accessToken, refreshToken: r.refreshToken, deviceId: r.deviceId, user: r.user });
     stepDone(typeof r.recoveryCode === 'string' ? r.recoveryCode : '', created);
   };
@@ -81,17 +102,91 @@ export function mount(root) {
     h('p', { class: 'anon-note' }, icon('shield', 18), 'Код — это 6-значный второй фактор. Приложение читает его из публичного ящика mail.tm — любой, кто знает адрес, может открыть его. Не храните там ничего важного.'),
     h('button', { class: 'btn primary anon-cta', onclick: () => run(start) }, icon('ghost', 18), 'Продолжить'));
 
-  async function waitCode() {
+  async function waitCode(attempts = 12) {
     addLog('Ждём письмо с 6-значным кодом в почте mail.tm…');
-    let lastime = 0;
-    for (let i = 0; i < 12; i++) {
+    let lastime = Number(mail.lastime) || 0;
+    for (let i = 0; i < attempts; i++) {
       const got = await anonFetch('read', { email: mail.email, token: mail.token, uuid: mail.uuid, lastime });
-      if (got.code) return got.code;
+      if (got.code) {
+        mail.lastime = Number(got.time) || lastime;
+        storeMail(mail);
+        return got.code;
+      }
       lastime = Number(got.time) || lastime;
-      if (i === 3) addLog('Письмо пока не пришло, продолжаем ждать…');
-      if (i < 11) await new Promise(resolve => setTimeout(resolve, 8000));
+      if (i === 3 && attempts > 4) addLog('Письмо пока не пришло, продолжаем ждать…');
+      if (i < attempts - 1) await new Promise(resolve => setTimeout(resolve, 8000));
     }
-    throw new Error('Код не пришёл за 100 секунд. Нажмите «Продолжить», чтобы попробовать с новой почтой.');
+    mail.lastime = lastime;
+    storeMail(mail);
+    throw new Error('Код не пришёл за ' + Math.round(attempts * 8) + ' секунд. Почта сохранена — можно нажать «Продолжить» ещё раз без создания нового ящика.');
+  }
+
+  function saveMail(patch) {
+    mail = { ...mail, ...patch };
+    storeMail(mail);
+  }
+
+  async function requestSlimCode() {
+    const now = Date.now();
+    const waitLeft = Math.ceil((Number(mail.cooldownUntil) - now) / 1000);
+    if (waitLeft > 0) {
+      throw new Error('SlimChat ограничил запросы с сервера. Почта ' + mail.email + ' уже сохранена — новую создавать не нужно. Попробуйте через ~' + Math.ceil(waitLeft / 60) + ' мин.');
+    }
+
+    addLog('Запрашиваем код SlimChat…');
+    try {
+      await api('POST', '/auth/email/request-code', { email: mail.email });
+      mode = 'register';
+      saveMail({ codeSentAt: Date.now(), cooldownUntil: 0, slimMode: 'register' });
+    } catch (e) {
+      if (e.code === 'EMAIL_TAKEN') {
+        addLog('Почта уже зарегистрирована — входим по коду', 'ok');
+        const login = await api('POST', '/auth/login/request-code', { username: mail.email });
+        if (!login.sent) throw new Error('У аккаунта есть пароль. MilsAnon входит только в аккаунты без пароля.');
+        mode = 'login';
+        saveMail({ codeSentAt: Date.now(), cooldownUntil: 0, slimMode: 'login' });
+        return;
+      }
+      if (e.retryAfter) {
+        const seconds = Math.max(1, Number(e.retryAfter) || 60);
+        saveMail({ cooldownUntil: Date.now() + seconds * 1000 });
+        throw new Error('SlimChat ограничил запросы с сервера. Почта ' + mail.email + ' уже сохранена — новую создавать не нужно. Попробуйте через ~' + Math.ceil(seconds / 60) + ' мин.');
+      }
+      throw e;
+    }
+  }
+
+  async function obtainCode() {
+    if (mail.codeSentAt) {
+      addLog('Код уже запрашивали раньше — сначала проверяем ящик…');
+      try { return await waitCode(3); }
+      catch { addLog('Письма нет — запрашиваем код заново…'); }
+    }
+    await requestSlimCode();
+    addLog('Код отправлен. Читаем письмо из mail.tm автоматически…', 'ok');
+    return waitCode();
+  }
+
+  async function start() {
+    mode = 'register';
+    regToken = null;
+
+    const cached = savedMail();
+    if (cached) {
+      mail = cached;
+      if (mail.codeSentAt && mail.slimMode === 'login') mode = 'login';
+      addLog('Используем недавно созданную почту: ' + mail.email, 'ok');
+    } else {
+      addLog('Создаём временную почту mail.tm…');
+      const created = await anonFetch('new', {});
+      mail = { email: created.email, uuid: created.uuid, token: created.token, createdAt: Date.now(), codeSentAt: 0, cooldownUntil: 0, lastime: 0 };
+      storeMail(mail);
+      addLog('Почта: ' + mail.email, 'ok');
+    }
+
+    const code = await obtainCode();
+    addLog('Код найден автоматически', 'ok');
+    await confirmCode(code, '');
   }
 
   async function register(inviteCode) {
@@ -146,28 +241,6 @@ export function mount(root) {
       h('p', { class: 'muted small' }, 'Код нужен один раз. После создания аккаунта он больше не понадобится.'));
     invite.focus();
   };
-
-  async function start() {
-    mode = 'register';
-    regToken = null;
-    addLog('Создаём временную почту mail.tm…');
-    mail = await anonFetch('new', {});
-    addLog('Почта: ' + mail.email, 'ok');
-    addLog('Запрашиваем код SlimChat…');
-    try {
-      await api('POST', '/auth/email/request-code', { email: mail.email });
-    } catch (e) {
-      if (e.code !== 'EMAIL_TAKEN') throw e;
-      addLog('Почта уже зарегистрирована — входим по коду', 'ok');
-      const login = await api('POST', '/auth/login/request-code', { username: mail.email });
-      if (!login.sent) throw new Error('У аккаунта есть пароль. MilsAnon входит только в аккаунты без пароля.');
-      mode = 'login';
-    }
-    addLog('Код отправлен. Читаем письмо из mail.tm автоматически…', 'ok');
-    const code = await waitCode();
-    addLog('Код найден автоматически', 'ok');
-    await confirmCode(code, '');
-  }
 
   const stepDone = (code, created) => render(
     h('p', {}, created ? 'Аккаунт MilsAnon создан' : 'Вход в MilsAnon выполнен'),
