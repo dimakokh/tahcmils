@@ -1,4 +1,4 @@
-import { bus } from './utils.js?v=70';
+import { bus } from './utils.js?v=71';
 
 export const state = {
   chats: [],

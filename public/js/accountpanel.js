@@ -1,9 +1,9 @@
-import { sessions, switchSession, forgetSession, startAddAccount, activeSid } from './accounts.js?v=70';
-import { logout } from './api.js?v=70';
-import { h, toast } from './utils.js?v=70';
-import { avatar, modal, confirmBox, betaBadge } from './ui.js?v=70';
-import { icon } from './icons.js?v=70';
-import { go } from './router2.js?v=70';
+import { sessions, switchSession, forgetSession, startAddAccount, activeSid } from './accounts.js?v=71';
+import { logout } from './api.js?v=71';
+import { h, toast } from './utils.js?v=71';
+import { avatar, modal, confirmBox, betaBadge } from './ui.js?v=71';
+import { icon } from './icons.js?v=71';
+import { go } from './router2.js?v=71';
 
 const label = s => s?.user?.displayName || s?.user?.username || 'Аккаунт';
 

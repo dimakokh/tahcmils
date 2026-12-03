@@ -1,11 +1,11 @@
-import { api, auth } from '../api.js?v=70';
-import { CONFIG } from '../config.js?v=70';
-import { h, put, bus, copyText } from '../utils.js?v=70';
-import { icon } from '../icons.js?v=70';
-import { betaBadge } from '../ui.js?v=70';
-import { endAddAccount, isAddMode } from '../accounts.js?v=70';
-import { go, url } from '../router2.js?v=70';
-import { anonFetch, anonUsername, anonLog, ANON_NAME } from '../anon.js?v=70';
+import { api, auth } from '../api.js?v=71';
+import { CONFIG } from '../config.js?v=71';
+import { h, put, bus, copyText } from '../utils.js?v=71';
+import { icon } from '../icons.js?v=71';
+import { betaBadge } from '../ui.js?v=71';
+import { endAddAccount, isAddMode } from '../accounts.js?v=71';
+import { go, url } from '../router2.js?v=71';
+import { anonFetch, anonUsername, anonLog, ANON_NAME } from '../anon.js?v=71';
 
 const PERKS = [
   ['ghost', 'Аватар-призрак и ник MilsAnon — узнаваемо и не похоже на личный аккаунт.'],
@@ -150,6 +150,7 @@ export function mount(root) {
       saveMail({ cooldownUntil: Date.now() + wait * 1000 });
       const e = new Error('SlimChat ограничил запросы и код не отправил. Почта ' + mail.email + ' сохранена — новую создавать не нужно. Попробуйте через ~' + Math.ceil(wait / 60) + ' мин.');
       e.retryAfter = wait;
+      e.cooldown = true;
       return e;
     };
     try {
@@ -159,6 +160,7 @@ export function mount(root) {
       mode = 'register';
       saveMail({ codeSentAt: Date.now(), cooldownUntil: 0, slimMode: 'register' });
     } catch (e) {
+      if (e.cooldown) throw e;
       if (e.code === 'EMAIL_TAKEN') {
         addLog('Почта уже зарегистрирована — входим по коду', 'ok');
         const login = await api('POST', '/auth/login/request-code', { username: mail.email });
