@@ -1,11 +1,11 @@
-import { h, fmtTime } from '../utils.js?v=73';
-import { mediaUrl } from '../api.js?v=73';
-import { giftById } from '../gifts.js?v=73';
-import { go } from '../router2.js?v=73';
-import { avatar } from '../ui.js?v=73';
-import { icon } from '../icons.js?v=73';
-import { isLocalRead } from '../localread.js?v=73';
-import { formatText } from '../format.js?v=73';
+import { h, fmtTime } from '../utils.js?v=74';
+import { mediaUrl } from '../api.js?v=74';
+import { giftById } from '../gifts.js?v=74';
+import { go } from '../router2.js?v=74';
+import { avatar } from '../ui.js?v=74';
+import { icon } from '../icons.js?v=74';
+import { isLocalRead } from '../localread.js?v=74';
+import { formatText } from '../format.js?v=74';
 
 export const linkify = text => formatText(text);
 
@@ -82,6 +82,11 @@ export function renderMessage(m, X) {
   const c = X.chat, mine = m.senderId === X.me.id;
   const q = m.replyTo || (m.replyToId && X.byId(m.replyToId));
   const react = Object.entries(m.reactions || {}).filter(([, u]) => u.length);
+  // Комментарии есть у постов канала; commentCount приходит в объекте сообщения.
+  const comments = (c.type === 'channel' || m.commentCount != null) && X.acts.comments
+    ? h('button', { class: 'comment-btn', title: 'Комментарии', onclick: e => { e.stopPropagation(); X.acts.comments(m); } },
+        icon('chat', 14), h('span', {}, m.commentCount ? String(m.commentCount) : 'Комментарии'))
+    : null;
   // Призрак показываем только если прочли локально и отметку на сервер не отправляли.
   const local = c.type === 'dm' && !mine && isLocalRead(c.id, m.seq) && (c.lastReadSeq || 0) < m.seq;
   const ticks = mine && c.type === 'dm'
@@ -96,7 +101,8 @@ export function renderMessage(m, X) {
       m.poll ? pollEl(m, X) : null,
       react.length ? h('div', { class: 'reacts' }, react.map(([e, u]) => h('span', { class: 'react' + (u.includes(X.me.id) ? ' me' : ''), onclick: () => X.acts.react(m, e) }, e + ' ' + u.length))) : null,
       h('div', { class: 'meta inline' }, fmtTime(m.createdAt) + (m.editedAt ? ' · изм.' : ''), ticks,
-        m.expiresAt ? icon('clock', 12) : null, m.viewOnce ? icon('eye', 12) : null)),
+        m.expiresAt ? icon('clock', 12) : null, m.viewOnce ? icon('eye', 12) : null),
+      comments),
     h('button', { class: 'mbtn', title: 'Действия', onclick: e => X.acts.menu(e, m) }, icon('more', 18)));
   row.addEventListener('contextmenu', e => { e.preventDefault(); X.acts.menu(e, m); });
   return row;

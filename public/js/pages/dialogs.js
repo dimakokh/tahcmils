@@ -1,15 +1,16 @@
-import { api, auth } from '../api.js?v=73';
-import { h, fmtTime, fmtDay, uid, bus, toast, copyText } from '../utils.js?v=73';
-import { state, getMsgs, upsert, removeMsg, chatTitle, isSaved } from '../state.js?v=73';
-import { loadChats, syncChat, loadCachedChat, forgetChatCache, markRead, sendTyping, isGhost, nextPollIn, refreshNow } from '../live.js?v=73';
-import { settings, saveSettings } from '../settings.js?v=73';
-import { markLocal, localUnread, isLocalRead } from '../localread.js?v=73';
-import { go, url } from '../router2.js?v=73';
-import { icon, iconButton } from '../icons.js?v=73';
-import { avatar, contextMenu, confirmBox, modal, ibtn } from '../ui.js?v=73';
-import { renderMessage } from '../components/message.js?v=73';
-import { giftModal, pollModal, scheduleModal, scheduledModal, searchModal, pinsModal, groupInfo, newGroupModal, joinByLink } from '../components/modals.js?v=73';
-import { listArchived, deleteArchived, clearArchived, clearSpyCache, archiveClearedChat, spyMediaUrl, archiveDeleted, rememberMessage } from '../spy.js?v=73';
+import { api, auth } from '../api.js?v=74';
+import { h, fmtTime, fmtDay, uid, bus, toast, copyText } from '../utils.js?v=74';
+import { state, getMsgs, upsert, removeMsg, chatTitle, isSaved } from '../state.js?v=74';
+import { loadChats, syncChat, loadCachedChat, forgetChatCache, markRead, sendTyping, isGhost, nextPollIn, refreshNow } from '../live.js?v=74';
+import { settings, saveSettings } from '../settings.js?v=74';
+import { markLocal, localUnread, isLocalRead } from '../localread.js?v=74';
+import { go, url } from '../router2.js?v=74';
+import { icon, iconButton } from '../icons.js?v=74';
+import { avatar, contextMenu, confirmBox, modal, ibtn } from '../ui.js?v=74';
+import { renderMessage } from '../components/message.js?v=74';
+import { giftModal, pollModal, scheduleModal, scheduledModal, searchModal, pinsModal, groupInfo, newGroupModal, joinByLink } from '../components/modals.js?v=74';
+import { listArchived, deleteArchived, clearArchived, clearSpyCache, archiveClearedChat, spyMediaUrl, archiveDeleted, rememberMessage } from '../spy.js?v=74';
+import { formatText } from '../format.js?v=74';
 
 const TTLS = [[0, 'выкл'], [60, '1 мин'], [3600, '1 ч'], [86400, '1 день'], [604800, '1 нед']];
 const clockTime = iso => new Date(iso).toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' });
@@ -292,7 +293,8 @@ export function mount(root, ctx) {
         if (patch.sold) bus.emit('coins');
         renderMsgs();
       } catch (e) { toast(e.message); }
-    }
+    },
+    comments: m => commentsModal(m)
   };
 
   // Держим вид по конкретному сообщению: при синхронизации/archived-вставках
@@ -413,6 +415,67 @@ export function mount(root, ctx) {
     } catch (e) { toast(e.message); }
   }
 
+  // Комментарии к посту канала. API сам находит группу обсуждения:
+  // GET/POST /chats/:chatId/messages/:messageId/comments.
+  async function commentsModal(m) {
+    const chatId = m.chatId || state.current;
+    const list = h('div', { class: 'comments-list' }, h('div', { class: 'muted pad' }, 'Загрузка…'));
+    const input = h('textarea', { rows: 1, placeholder: 'Комментарий…', maxlength: 4000, onkeydown: e => {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); }
+    } });
+    const sendBtn = iconButton('send', 'Отправить', () => submit(), 'primary');
+    const composer = h('div', { class: 'composer comments-composer' }, input, sendBtn);
+    const box = h('div', { class: 'comments' }, list, composer);
+    modal('Комментарии', box);
+
+    const commentRow = c => {
+      const mine = c.senderId === me.id;
+      return h('div', { class: 'comment' },
+        avatar(c.senderAvatarUrl, c.senderName, 32),
+        h('div', { class: 'grow' },
+          h('div', { class: 'comment-head' },
+            h('b', {}, mine ? 'Вы' : (c.senderName || 'Комментарий')),
+            h('span', { class: 'muted small' }, c.createdAt ? fmtTime(c.createdAt) : '')),
+          h('div', { class: 'text' }, ...formatText(c.body || ''))));
+    };
+
+    async function load() {
+      try {
+        const r = await api('GET', `/chats/${chatId}/messages/${m.id}/comments`);
+        const visible = (r.comments || []).filter(c => !c.deletedAt);
+        m.commentCount = visible.length;
+        list.replaceChildren(...(visible.length
+          ? visible.map(commentRow)
+          : [h('div', { class: 'muted pad' }, r.chatId ? 'Пока нет комментариев' : 'У поста нет группы обсуждения')]));
+        composer.classList.toggle('hidden', !r.chatId);
+        renderMsgs();
+      } catch (e) {
+        list.replaceChildren(h('div', { class: 'muted pad' }, 'Не удалось загрузить комментарии: ' + e.message));
+      }
+    }
+
+    let sending = false;
+    async function submit() {
+      const body = input.value.trim();
+      if (!body || sending) return;
+      sending = true; sendBtn.disabled = true;
+      try {
+        await api('POST', `/chats/${chatId}/messages/${m.id}/comments`, { body });
+        input.value = ''; input.style.height = 'auto';
+        await load();
+      } catch (e) {
+        toast(e.message + (e.retryAfter ? ` (${e.retryAfter} с)` : ''));
+      } finally { sending = false; sendBtn.disabled = false; }
+    }
+
+    input.addEventListener('input', () => {
+      input.style.height = 'auto';
+      input.style.height = Math.min(input.scrollHeight, 120) + 'px';
+    });
+    await load();
+    if (!composer.classList.contains('hidden')) input.focus();
+  }
+
   function msgMenu(e, m) {
     const c = chat(), mine = m.senderId === me.id, admin = c.myRole === 'owner' || c.myRole === 'admin';
     const pinned = (c.pinnedMessages || []).some(p => p.id === m.id);
@@ -420,6 +483,9 @@ export function mount(root, ctx) {
     contextMenu(e, [
       deletedInfoItem(spyRecords.find(r => r.messageId === m.id)),
       ghostInfoItem(m),
+      c.type === 'channel' || m.commentCount != null
+        ? { icon: 'chat', label: m.commentCount ? `Комментарии (${m.commentCount})` : 'Комментарии', onclick: () => commentsModal(m) }
+        : null,
       { row: ['👍', '❤️', '😂', '🔥', '😮', '😢'], onpick: em => acts.react(m, em) },
       { icon: 'reply', label: 'Ответить', onclick: () => { editing = null; replyTo = m; renderNote(); input.focus(); } },
       m.body && !m.giftId ? { icon: 'copy', label: 'Копировать', onclick: () => copyText(m.body) } : null,
