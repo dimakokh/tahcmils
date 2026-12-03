@@ -1,10 +1,10 @@
-import { api, auth } from '../api.js?v=67';
-import { CONFIG } from '../config.js?v=67';
-import { h, put, bus, copyText } from '../utils.js?v=67';
-import { icon } from '../icons.js?v=67';
-import { betaBadge } from '../ui.js?v=67';
-import { endAddAccount, isAddMode } from '../accounts.js?v=67';
-import { go, url } from '../router2.js?v=67';
+import { api, auth } from '../api.js?v=68';
+import { CONFIG } from '../config.js?v=68';
+import { h, put, bus, copyText } from '../utils.js?v=68';
+import { icon } from '../icons.js?v=68';
+import { betaBadge } from '../ui.js?v=68';
+import { endAddAccount, isAddMode } from '../accounts.js?v=68';
+import { go, url } from '../router2.js?v=68';
 
 export function mount(root) {
   let username = '', loginToken = null;
@@ -38,6 +38,13 @@ export function mount(root) {
     finally { busy = false; }
   };
 
+  const checkCooldown = r => {
+    if (!r?.retryAfter) return;
+    const e = new Error('SlimChat ограничил запросы и код не отправил.');
+    e.retryAfter = Number(r.retryAfter) || 60;
+    throw e;
+  };
+
   function field(label, type, onSubmit, opts = {}) {
     const inp = h('input', { type, placeholder: label, autocomplete: 'off', ...opts });
     const btn = h('button', { class: 'btn primary', onclick: () => run(() => onSubmit(inp.value.trim())) }, 'Далее');
@@ -60,6 +67,7 @@ export function mount(root) {
     ...field('Ник или почта', 'text', async v => {
       username = v;
       const r = await api('POST', '/auth/login/request-code', { username });
+      checkCooldown(r);
       r.sent ? stepCode(r.email) : stepPassword(false);
     }),
     h('button', { class: 'btn', onclick: () => { err.textContent = ''; stepRegisterEmail(); } }, icon('plus', 18), 'Создать аккаунт'),
@@ -83,7 +91,7 @@ export function mount(root) {
   const stepRegisterEmail = () => render(h('p', { class: 'muted' }, 'Регистрация по почте'),
     ...field('Почта', 'email', async v => {
       regEmail = v;
-      await api('POST', '/auth/email/request-code', { email: regEmail });
+      checkCooldown(await api('POST', '/auth/email/request-code', { email: regEmail }));
       stepRegisterCode();
     }, { inputmode: 'email', autocomplete: 'email' }),
     backToLogin());

@@ -1,11 +1,11 @@
-import { api, auth } from '../api.js?v=67';
-import { CONFIG } from '../config.js?v=67';
-import { h, put, bus, copyText } from '../utils.js?v=67';
-import { icon } from '../icons.js?v=67';
-import { betaBadge } from '../ui.js?v=67';
-import { endAddAccount, isAddMode } from '../accounts.js?v=67';
-import { go, url } from '../router2.js?v=67';
-import { anonFetch, anonUsername, ANON_NAME } from '../anon.js?v=67';
+import { api, auth } from '../api.js?v=68';
+import { CONFIG } from '../config.js?v=68';
+import { h, put, bus, copyText } from '../utils.js?v=68';
+import { icon } from '../icons.js?v=68';
+import { betaBadge } from '../ui.js?v=68';
+import { endAddAccount, isAddMode } from '../accounts.js?v=68';
+import { go, url } from '../router2.js?v=68';
+import { anonFetch, anonUsername, ANON_NAME } from '../anon.js?v=68';
 
 const PERKS = [
   ['ghost', 'Аватар-призрак и ник MilsAnon — узнаваемо и не похоже на личный аккаунт.'],
@@ -138,7 +138,7 @@ export function mount(root) {
     const now = Date.now();
     const waitLeft = Math.ceil((Number(mail.cooldownUntil) - now) / 1000);
     if (waitLeft > 0) {
-      const e = new Error('SlimChat ограничил запросы с сервера. Почта ' + mail.email + ' уже сохранена — новую создавать не нужно. Попробуйте через ~' + Math.ceil(waitLeft / 60) + ' мин.');
+      const e = new Error('SlimChat ограничил запросы и код не отправил. Почта ' + mail.email + ' уже сохранена — новую создавать не нужно. Попробуйте через ~' + Math.ceil(waitLeft / 60) + ' мин.');
       e.retryAfter = waitLeft;
       throw e;
     }
@@ -147,13 +147,13 @@ export function mount(root) {
     const startCooldown = seconds => {
       const wait = Math.max(1, Number(seconds) || 60);
       saveMail({ cooldownUntil: Date.now() + wait * 1000 });
-      const e = new Error('SlimChat ограничил запросы с сервера и код не отправил. Почта ' + mail.email + ' сохранена — новую создавать не нужно. Попробуйте через ~' + Math.ceil(wait / 60) + ' мин.');
+      const e = new Error('SlimChat ограничил запросы и код не отправил. Почта ' + mail.email + ' сохранена — новую создавать не нужно. Попробуйте через ~' + Math.ceil(wait / 60) + ' мин.');
       e.retryAfter = wait;
       return e;
     };
     try {
       const sent = await api('POST', '/auth/email/request-code', { email: mail.email });
-      // SlimChat отвечает HTTP 200 и { retryAfter }, когда код НЕ отправлен.
+      // api() уже пробует зеркала; retryAfter здесь значит, что лимит сработал на всех доступных серверах.
       if (sent?.retryAfter) throw startCooldown(sent.retryAfter);
       mode = 'register';
       saveMail({ codeSentAt: Date.now(), cooldownUntil: 0, slimMode: 'register' });

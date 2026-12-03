@@ -1,6 +1,6 @@
-import { CONFIG } from './config.js?v=67';
-import { bus } from './utils.js?v=67';
-import { AUTH_KEY, normalizeSession, rememberSession, forgetSession, sessions, switchSession } from './accounts.js?v=67';
+import { CONFIG } from './config.js?v=68';
+import { bus } from './utils.js?v=68';
+import { AUTH_KEY, normalizeSession, rememberSession, forgetSession, sessions, switchSession } from './accounts.js?v=68';
 
 const KEY = AUTH_KEY;
 // Маршруты без входа: не отправляем им токен даже при добавлении второго аккаунта.
@@ -41,6 +41,13 @@ const RETRY_STATUS = new Set([405, 502, 503, 504]);
 const canFailover = (method, status) => method === 'GET' || method === 'HEAD' || status === 405 || status === 502 || status === 503;
 // Wispbyte отдаёт страницу «Web server isn't running» с кодом 200. Это не ответ API.
 const isOfflinePage = r => r.status === 200 && /text\/html/i.test(r.headers.get('content-type') || '');
+const isCodeRequest = path => /\/request-code$/.test(path.split('?')[0]);
+// SlimChat может ответить 200 { retryAfter } — лимит действует на конкретный IP.
+// Пробуем следующий сервер: у зеркал может быть другой IP.
+const retryAfterOn200 = async r => {
+  if (!r.ok || !/application\/json/i.test(r.headers.get('content-type') || '')) return false;
+  try { const j = await r.clone().json(); return Number(j?.retryAfter) > 0; } catch { return false; }
+};
 const offlineError = () => Object.assign(new Error('Сервер временно недоступен'), { status: 502 });
 
 export async function apiFetch(path, init = {}) {
@@ -78,6 +85,7 @@ async function send(method, path, body) {
         if (i < bases.length - 1) continue;
         throw offlineError();
       }
+      if (i < bases.length - 1 && isCodeRequest(path) && await retryAfterOn200(r)) continue;
       if (i < bases.length - 1 && RETRY_STATUS.has(r.status) && canFailover(method, r.status)) continue;
       return r;
     } catch (e) {
