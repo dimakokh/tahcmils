@@ -1,12 +1,12 @@
-import { api, auth } from '../api.js?v=80';
-import { CONFIG } from '../config.js?v=80';
-import { h, put, bus, copyText } from '../utils.js?v=80';
-import { icon } from '../icons.js?v=80';
-import { betaBadge } from '../ui.js?v=80';
-import { endAddAccount, isAddMode } from '../accounts.js?v=80';
-import { go, url } from '../router2.js?v=80';
-import { anonFetch, anonUsername, anonColor, anonLog, ANON_NAME } from '../anon.js?v=80';
-import { settings } from '../settings.js?v=80';
+import { api, auth } from '../api.js?v=81';
+import { CONFIG } from '../config.js?v=81';
+import { h, put, bus, copyText } from '../utils.js?v=81';
+import { icon } from '../icons.js?v=81';
+import { betaBadge } from '../ui.js?v=81';
+import { endAddAccount, isAddMode } from '../accounts.js?v=81';
+import { go, url } from '../router2.js?v=81';
+import { anonFetch, anonUsername, anonColor, anonLog, ANON_NAME } from '../anon.js?v=81';
+import { settings } from '../settings.js?v=81';
 
 const PERKS = [
   ['ghost', 'Аватар-призрак и ник MilsAnon — узнаваемо и не похоже на личный аккаунт.'],

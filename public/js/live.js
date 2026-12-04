@@ -2,13 +2,13 @@
 //  Обычный режим: WebSocket — мгновенные события, «в сети», «печатает», прочтение.
 //  Режим призрака: WebSocket НЕ открывается вообще (иначе вы «в сети»),
 //  прочтение и «печатает» не отправляются, всё обновляется опросом раз в N секунд (по умолчанию 30 = 0.5 мин).
-import { CONFIG } from './config.js?v=80';
-import { api, auth, logout, ensureFreshToken } from './api.js?v=80';
-import { settings } from './settings.js?v=80';
-import { state, upsert, removeMsg, setTyping } from './state.js?v=80';
-import { bus } from './utils.js?v=80';
-import { archiveDeleted, archiveDeletedById, archiveClearedChat, archiveMissingFromSync, rememberMessage, ignoredIds } from './spy.js?v=80';
-import { readChat, writeChat, clearChat, clearAll } from './chatcache.js?v=80';
+import { CONFIG } from './config.js?v=81';
+import { api, auth, logout, ensureFreshToken } from './api.js?v=81';
+import { settings } from './settings.js?v=81';
+import { state, upsert, removeMsg, setTyping } from './state.js?v=81';
+import { bus } from './utils.js?v=81';
+import { archiveDeleted, archiveDeletedById, archiveClearedChat, archiveMissingFromSync, rememberMessage, ignoredIds } from './spy.js?v=81';
+import { readChat, writeChat, clearChat, clearAll } from './chatcache.js?v=81';
 
 let ws = null, pollTimer = null, retryTimer = null, stableTimer = null, retry = 0, running = false, lastTick = 0;
 // generation обрывает старые async-onclose после stop()/переключения режима.

@@ -1,4 +1,4 @@
-import { isUrlAttr, safeStyle, safeUrl } from './sanitize.js?v=80';
+import { isUrlAttr, safeStyle, safeUrl } from './sanitize.js?v=81';
 
 export const $ = (s, r = document) => r.querySelector(s);
 
@@ -76,19 +76,22 @@ export function getAnonEditCookie() {
   return match ? match[1] === '1' : false;
 }
 
-// Clear all local caches and reload
-export function clearCacheAndReload() {
-  // Clear localStorage caches
-  const keysToRemove = [];
-  for (let i = 0; i < localStorage.length; i++) {
-    const key = localStorage.key(i);
-    if (key && (key.startsWith('tm_') || key.startsWith('sw-') || key.startsWith('cache-'))) {
-      keysToRemove.push(key);
+// Hard refresh: unregister service workers, clear browser cache for this origin, reload
+export async function clearCacheAndReload() {
+  // Unregister service workers
+  if ('serviceWorker' in navigator) {
+    const regs = await navigator.serviceWorker.getRegistrations();
+    for (const reg of regs) {
+      try { await reg.unregister(); } catch {}
     }
   }
-  keysToRemove.forEach(k => localStorage.removeItem(k));
-  // Clear sessionStorage
-  sessionStorage.clear();
-  // Reload
-  location.reload();
+  // Clear Cache API caches for this origin
+  if ('caches' in window) {
+    const cacheNames = await caches.keys();
+    for (const name of cacheNames) {
+      try { await caches.delete(name); } catch {}
+    }
+  }
+  // Force reload from network (bypass HTTP cache)
+  location.reload(true);
 }
