@@ -1,12 +1,13 @@
-import { api, auth, mediaUrl } from '../api.js?v=81';
-import { h, toast, copyText, put, getAnonEditCookie, setAnonEditCookie } from '../utils.js?v=81';
-import { avatar, askText, confirmBox } from '../ui.js?v=81';
-import { state } from '../state.js?v=81';
-import { bus } from '../utils.js?v=81';
-import { go } from '../router2.js?v=81';
-import { icon } from '../icons.js?v=81';
-import { isMilsAnon, ANON_WARNING } from '../anon.js?v=81';
-import { settings } from '../settings.js?v=81';
+import { api, auth, mediaUrl } from '../api.js?v=82';
+import { h, toast, copyText, put, getAnonEditCookie, setAnonEditCookie } from '../utils.js?v=82';
+import { avatar, askText, confirmBox } from '../ui.js?v=82';
+import { state } from '../state.js?v=82';
+import { bus } from '../utils.js?v=82';
+import { go } from '../router2.js?v=82';
+import { icon } from '../icons.js?v=82';
+import { isMilsAnon, ANON_WARNING } from '../anon.js?v=82';
+import { settings } from '../settings.js?v=82';
+import { ensureAnonAssets } from '../anon-assets.js?v=82';
 
 export function mount(root) {
   const inner = h('div', { class: 'page-in' });
@@ -24,11 +25,23 @@ export function mount(root) {
   async function load() {
     try { saveUser((await api('GET', '/auth/me')).user); } catch {}
     try { avatars = (await api('GET', `/users/${user.id}/avatars`)).items || []; } catch {}
+    await syncAssets();
     draw();
+  }
+
+  // Если включено «Сменить всё равно», держим аватар и баннер MilsAnon
+  // в актуальном цвете темы. Одинаковый хэш — ничего не перезагружаем.
+  async function syncAssets(force = false) {
+    if (!isMilsAnon(user) || !anonUnlocked) return;
+    try {
+      const res = await ensureAnonAssets(user, settings.theme, settings.accent, { force });
+      if (res?.user) saveUser({ ...user, ...res.user });
+    } catch {}
   }
 
   async function upload(kind, file) {
     if (!file) return;
+    if (isMilsAnon(user)) { toast('У MilsAnon аватар и баннер создаются автоматически'); return; }
     const fd = new FormData(); fd.append('file', file);
     try { saveUser(await api('POST', '/profile/' + kind, fd)); await load(); toast('Готово'); } catch (e) { toast(e.message); }
   }
@@ -53,37 +66,25 @@ export function mount(root) {
     const unlock = h('button', { class: 'btn sm danger', disabled: anonUnlocked, onclick: () => {
       anonUnlocked = true;
       setAnonEditCookie(true);
-      draw();
-      toast('Анонимное редактирование включено (сохранено в куки)');
-    } }, anonUnlocked ? 'Анонимное редактирование включено' : 'Сменить всё равно (вкл. анон. ред.)');
-    
-    // Persistent checkbox for anon editing mode
-    const anonEditCheck = h('input', { 
-      type: 'checkbox', 
-      checked: anonUnlocked, 
-      onchange: async (e) => {
+      syncAssets(true).then(draw);
+      toast('Анонимное редактирование включено и сохранено в куки');
+    } }, anonUnlocked ? 'Анонимное редактирование включено' : 'Сменить всё равно');
+
+    // Одна галочка вместо разовой разблокировки: состояние живёт в куки,
+    // поэтому после перезагрузки профиль остаётся редактируемым.
+    const anonEditCheck = h('input', {
+      type: 'checkbox',
+      checked: anonUnlocked,
+      onchange: async e => {
         anonUnlocked = e.target.checked;
         setAnonEditCookie(anonUnlocked);
         if (anonUnlocked) {
-          // Regenerate assets with current theme/accent
           try {
-            const res = await api('POST', '/api/anon?op=regenerate-assets', {
-              accessToken: auth.data.accessToken,
-              username: u.username,
-              oldTheme: u._lastTheme || 'light',
-              newTheme: settings.theme || 'light',
-              oldAccent: u._lastAccent || '#5b6cff',
-              newAccent: settings.accent || '#5b6cff'
-            });
-            if (res.avatarHash) {
-              // Update user with new hashes
-              auth.set({ ...auth.data, user: { ...auth.data.user, avatarHash: res.avatarHash, bannerHash: res.bannerHash, _lastTheme: settings.theme, _lastAccent: settings.accent } });
-            }
-            toast(anonUnlocked ? 'Анонимное редактирование включено, аватар/баннер обновлены' : 'Анонимное редактирование выключено');
-          } catch (e) {
-            toast('Ошибка: ' + e.message);
-            e.target.checked = !anonUnlocked; // revert
-            anonUnlocked = !anonUnlocked;
+            const res = await ensureAnonAssets(user, settings.theme, settings.accent, { force: true });
+            if (res?.user) saveUser({ ...user, ...res.user });
+            toast('Анонимное редактирование включено: аватар и баннер MilsAnon');
+          } catch (err) {
+            toast('Не удалось обновить аватар/баннер: ' + (err.message || err));
           }
         } else {
           toast('Анонимное редактирование выключено');
@@ -91,14 +92,14 @@ export function mount(root) {
         draw();
       }
     });
-    
+
     const anonWarn = anon ? h('div', { class: 'anon-warn anon-warn-block' },
       icon('shield', 18),
       h('div', {},
         h('b', {}, 'Анонимный аккаунт MilsAnon'),
         h('p', {}, ANON_WARNING),
-        h('label', { class: 'switch' }, anonEditCheck, ' Анонимное редактирование (аватар/баннер MilsAnon)'),
-        h('p', { class: 'muted small' }, 'При включении аватар и баннер будут заменены на фирменные MilsAnon в цвете вашей темы. При смене темы — обновятся автоматически.'),
+        h('label', { class: 'switch' }, anonEditCheck, ' Сменить всё равно (анонимное редактирование)'),
+        h('p', { class: 'muted small' }, 'Включите один раз — выбор сохранится в куки. Пока режим включён, аватар и баннер заменяются фирменными MilsAnon в цветах вашей темы; при смене темы или акцента они обновятся автоматически.'),
         unlock)) : null;
     const promo = h('div', { class: 'anon-promo' },
       h('div', { class: 'anon-promo-badge' }, icon('sparkle', 16), 'TahcMils'),
@@ -135,11 +136,13 @@ export function mount(root) {
         h('div', {}, h('div', { class: 'muted small' }, 'Баланс'), h('div', { class: 'pname inline balance' }, icon('coin', 26), h('span', {}, state.coins))),
         h('button', { class: 'btn', onclick: () => go('/web/profile/' + u.id) }, 'Как меня видят')),
       h('h3', {}, 'Фото'),
-      h('div', { class: 'inline' }, avatar(u.avatarUrl, u.displayName, 72, { color: u.bannerColor }),
-        h('label', { class: 'btn' }, 'Загрузить аватар', avInp), h('label', { class: 'btn' }, 'Шапка', bnInp),
-        u.avatarUrl ? h('button', { class: 'btn', onclick: async () => { try { saveUser(await api('PATCH', '/profile', { avatarUrl: null })); load(); } catch (e) { toast(e.message); } } }, 'Убрать аватар') : null,
-        u.bannerUrl ? h('button', { class: 'btn', onclick: async () => { try { saveUser(await api('PATCH', '/profile', { bannerUrl: null })); load(); } catch (e) { toast(e.message); } } }, 'Убрать шапку') : null),
-      avatars.length ? h('div', { class: 'strip', style: 'margin-top:10px' }, avatars.map(a => {
+      anon
+        ? h('p', { class: 'muted small' }, 'У MilsAnon аватар и баннер создаются автоматически в цветах вашей темы. Включите «Сменить всё равно», чтобы обновить их под текущую тему или акцент.')
+        : h('div', { class: 'inline' }, avatar(u.avatarUrl, u.displayName, 72, { color: u.bannerColor }),
+          h('label', { class: 'btn' }, 'Загрузить аватар', avInp), h('label', { class: 'btn' }, 'Шапка', bnInp),
+          u.avatarUrl ? h('button', { class: 'btn', onclick: async () => { try { saveUser(await api('PATCH', '/profile', { avatarUrl: null })); load(); } catch (e) { toast(e.message); } } }, 'Убрать аватар') : null,
+          u.bannerUrl ? h('button', { class: 'btn', onclick: async () => { try { saveUser(await api('PATCH', '/profile', { bannerUrl: null })); load(); } catch (e) { toast(e.message); } } }, 'Убрать шапку') : null),
+      !anon && avatars.length ? h('div', { class: 'strip', style: 'margin-top:10px' }, avatars.map(a => {
         const box = h('div', { style: 'position:relative' });
         const img = h('img', { alt: '', style: 'width:72px;height:72px;object-fit:cover;border-radius:12px' });
         mediaUrl(a.url).then(x => { img.src = x; }).catch(() => {});

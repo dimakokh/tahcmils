@@ -1,20 +1,22 @@
-import { route, go, resolve, url } from './router2.js?v=81';
-import { icon, iconButton } from './icons.js?v=81';
-import { auth, api } from './api.js?v=81';
-import { bus, h } from './utils.js?v=81';
-import { state } from './state.js?v=81';
-import { settings, saveSettings, applyTheme } from './settings.js?v=81';
-import { isAddMode, sessions } from './accounts.js?v=81';
-import { openAccounts } from './accountpanel.js?v=81';
-import { avatar } from './ui.js?v=81';
-import * as live from './live.js?v=81';
-import * as login from './pages/login.js?v=81';
-import * as anon from './pages/anon.js?v=81';
-import * as dialogs from './pages/dialogs.js?v=81';
-import * as profile from './pages/profile.js?v=81';
-import * as me from './pages/me.js?v=81';
-import * as search from './pages/search.js?v=81';
-import * as settingsPage from './pages/settings.js?v=81';
+import { route, go, resolve, url } from './router2.js?v=82';
+import { icon, iconButton } from './icons.js?v=82';
+import { auth, api } from './api.js?v=82';
+import { bus, h, getAnonEditCookie } from './utils.js?v=82';
+import { state } from './state.js?v=82';
+import { settings, saveSettings, applyTheme } from './settings.js?v=82';
+import { isAddMode, sessions } from './accounts.js?v=82';
+import { openAccounts } from './accountpanel.js?v=82';
+import { avatar } from './ui.js?v=82';
+import { isMilsAnon } from './anon.js?v=82';
+import { ensureAnonAssets } from './anon-assets.js?v=82';
+import * as live from './live.js?v=82';
+import * as login from './pages/login.js?v=82';
+import * as anon from './pages/anon.js?v=82';
+import * as dialogs from './pages/dialogs.js?v=82';
+import * as profile from './pages/profile.js?v=82';
+import * as me from './pages/me.js?v=82';
+import * as search from './pages/search.js?v=82';
+import * as settingsPage from './pages/settings.js?v=82';
 
 applyTheme();
 const root = document.getElementById('app');
@@ -24,6 +26,22 @@ const NAV = [['/web/dialogs', 'chat', 'Диалоги'], ['/web/search', 'search
 
 async function loadCoins() {
   try { state.coins = (await api('GET', '/coins')).coins; if (coinEl) coinEl.lastChild.textContent = state.coins; bus.emit('coinsvalue', state.coins); } catch {}
+}
+
+// Если у MilsAnon включено анонимное редактирование, аватар и баннер
+// должны соответствовать текущей теме и акценту. Хэш совпал — пропускаем.
+let anonAssetsBusy = false;
+async function syncAnonAssets() {
+  if (anonAssetsBusy) return;
+  const user = auth.data?.user;
+  if (!user || !isMilsAnon(user) || !getAnonEditCookie()) return;
+  anonAssetsBusy = true;
+  try {
+    const res = await ensureAnonAssets(user, settings.theme, settings.accent);
+    if (res?.user) auth.set({ ...auth.data, user: { ...user, ...res.user } });
+  } catch (e) {
+    try { console.warn('[anon-assets]', e.message || e); } catch {}
+  } finally { anonAssetsBusy = false; }
 }
 
 function markActive() {
@@ -93,6 +111,7 @@ route('/web/settings', c => show('settings', settingsPage, c));
 
 bus.on('coins', loadCoins);
 bus.on('settings', markActive);
+bus.on('settings', syncAnonAssets);
 // Другая вкладка переключила аккаунт — перезагружаемся, чтобы не смешать данные.
 window.addEventListener('storage', e => {
   if (e.key !== 'tm_auth') return;
@@ -112,4 +131,5 @@ bus.on('login', () => {
 });
 
 if (auth.data) live.start();
+if (auth.data) syncAnonAssets();
 resolve();

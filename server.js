@@ -7,7 +7,6 @@ import { readFile, stat } from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
 import { extname, join, resolve, sep } from 'node:path';
 import { Readable } from 'node:stream';
-import { setupAnonAssets, regenerateAnonAssets } from './server-assets.js';
 
 const TARGET = (process.env.TARGET || 'https://slimchat.me').replace(/\/+$/, '');
 const MAIL_BASE = (process.env.MAIL_BASE || 'https://api.mail.tm').replace(/\/+$/, '');
@@ -425,18 +424,6 @@ const server = http.createServer(async (req, res) => {
       const body = req.method === 'POST' ? await readJson(req) : {};
       if (req.method === 'POST' && ANON_CREATE.has(op)) return sendJson(res, 200, await createMailbox());
       if (req.method === 'POST' && ANON_READ.has(op)) return sendJson(res, 200, await readMailCode(body));
-      if (op === 'setup-assets' && req.method === 'POST') {
-        const { accessToken, username, theme, accent } = body;
-        if (!accessToken || !username) return sendJson(res, 400, { error: 'accessToken and username required' });
-        const result = await setupAnonAssets(accessToken, username, theme || 'light', accent || '#5b6cff');
-        return sendJson(res, 200, result);
-      }
-      if (op === 'regenerate-assets' && req.method === 'POST') {
-        const { accessToken, username, oldTheme, newTheme, oldAccent, newAccent } = body;
-        if (!accessToken || !username) return sendJson(res, 400, { error: 'accessToken and username required' });
-        const result = await regenerateAnonAssets(accessToken, username, oldTheme, newTheme, oldAccent, newAccent);
-        return sendJson(res, 200, result || { unchanged: true });
-      }
       return sendText(res, 404, 'Not found', CORS);
     } catch (err) {
       return sendJson(res, 502, { error: err.message || 'Anon proxy error' });

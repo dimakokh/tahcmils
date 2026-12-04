@@ -1,4 +1,4 @@
-import { isUrlAttr, safeStyle, safeUrl } from './sanitize.js?v=81';
+import { isUrlAttr, safeStyle, safeUrl } from './sanitize.js?v=82';
 
 export const $ = (s, r = document) => r.querySelector(s);
 
@@ -67,8 +67,8 @@ export const put = (el, ...kids) => el.replaceChildren(...kids.flat().filter(k =
 
 // Cookie helpers for anon editing setting
 export function setAnonEditCookie(enabled) {
-  const days = enabled ? 3650 : -1; // 10 years or delete
-  document.cookie = `tm_anon_edit=${enabled ? '1' : '0'}; max-age=${enabled ? 315360000 : 0}; path=/; SameSite=Lax`;
+  const maxAge = enabled ? 315360000 : 0; // 10 лет или удаление
+  document.cookie = `tm_anon_edit=${enabled ? '1' : '0'}; max-age=${maxAge}; path=/; SameSite=Lax`;
 }
 
 export function getAnonEditCookie() {

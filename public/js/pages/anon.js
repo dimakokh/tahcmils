@@ -1,12 +1,13 @@
-import { api, auth } from '../api.js?v=81';
-import { CONFIG } from '../config.js?v=81';
-import { h, put, bus, copyText } from '../utils.js?v=81';
-import { icon } from '../icons.js?v=81';
-import { betaBadge } from '../ui.js?v=81';
-import { endAddAccount, isAddMode } from '../accounts.js?v=81';
-import { go, url } from '../router2.js?v=81';
-import { anonFetch, anonUsername, anonColor, anonLog, ANON_NAME } from '../anon.js?v=81';
-import { settings } from '../settings.js?v=81';
+import { api, auth } from '../api.js?v=82';
+import { CONFIG } from '../config.js?v=82';
+import { h, put, bus, copyText } from '../utils.js?v=82';
+import { icon } from '../icons.js?v=82';
+import { betaBadge } from '../ui.js?v=82';
+import { endAddAccount, isAddMode } from '../accounts.js?v=82';
+import { go, url } from '../router2.js?v=82';
+import { anonFetch, anonUsername, anonLog, ANON_NAME } from '../anon.js?v=82';
+import { settings } from '../settings.js?v=82';
+import { ensureAnonAssets, anonPalette } from '../anon-assets.js?v=82';
 
 const PERKS = [
   ['ghost', 'Аватар-призрак и ник MilsAnon — узнаваемо и не похоже на личный аккаунт.'],
@@ -83,32 +84,19 @@ export function mount(root) {
     dropMail();
     auth.set({ accessToken: r.accessToken, refreshToken: r.refreshToken, deviceId: r.deviceId, user: r.user });
     if (created) {
+      // Аватар и баннер генерируются прямо в браузере (Canvas → PNG) и
+      // загружаются на сервер SlimChat, поэтому их видно со всех клиентов.
+      // Цвет зависит только от ника, темы и акцента — не от рандома.
+      const theme = settings.theme || 'auto';
+      const accent = settings.accent || '#5b6cff';
+      const bannerColor = anonPalette(r.user.username, theme, accent).bg;
       try {
-        // Generate and upload avatar/banner via server
-        const theme = settings.theme || 'light';
-        const accent = settings.accent || '#5b6cff';
-        const assetResult = await api('POST', '/api/anon?op=setup-assets', {
-          accessToken: r.accessToken,
-          username: r.user.username,
-          theme,
-          accent
-        });
-        anonLog('assets created', assetResult);
-        // Update local user with new avatar/banner info
-        auth.set({ 
-          ...auth.data, 
-          user: { 
-            ...auth.data.user, 
-            ...r.user,
-            avatarHash: assetResult.avatarHash,
-            bannerHash: assetResult.bannerHash
-          } 
-        });
+        await ensureAnonAssets(auth.data.user, theme, accent, { force: true });
+        auth.set({ ...auth.data, user: { ...auth.data.user, ...(await api('PATCH', '/profile', { bannerColor })) } });
+        anonLog('assets ready', bannerColor);
       } catch (e) {
-        anonLog('assets setup failed', e.message || e);
-        // Fallback: just set bannerColor
+        anonLog('assets skip', e.message || e);
         try {
-          const bannerColor = anonColor();
           const u = await api('PATCH', '/profile', { bannerColor });
           auth.set({ ...auth.data, user: { ...auth.data.user, ...u, bannerColor: u?.bannerColor || bannerColor } });
         } catch (e2) {
