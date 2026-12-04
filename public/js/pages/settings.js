@@ -1,12 +1,12 @@
-import { api, auth, logout } from '../api.js?v=79';
-import { CONFIG } from '../config.js?v=79';
-import { settings, saveSettings } from '../settings.js?v=79';
-import { h, fmtTime, toast } from '../utils.js?v=79';
-import { avatar, modal, betaBadge } from '../ui.js?v=79';
-import { icon } from '../icons.js?v=79';
-import { sessions, startAddAccount } from '../accounts.js?v=79';
-import { openAccounts } from '../accountpanel.js?v=79';
-import { go } from '../router2.js?v=79';
+import { api, auth, logout } from '../api.js?v=80';
+import { CONFIG } from '../config.js?v=80';
+import { settings, saveSettings } from '../settings.js?v=80';
+import { h, fmtTime, toast, clearCacheAndReload } from '../utils.js?v=80';
+import { avatar, modal, betaBadge } from '../ui.js?v=80';
+import { icon } from '../icons.js?v=80';
+import { sessions, startAddAccount } from '../accounts.js?v=80';
+import { openAccounts } from '../accountpanel.js?v=80';
+import { go } from '../router2.js?v=80';
 
 const WHO = [['everybody', 'Все'], ['contacts', 'Контакты'], ['nobody', 'Никто']];
 const PRIV = [['lastSeen', 'Время визита'], ['photo', 'Фото профиля'], ['bio', 'О себе'], ['messages', 'Кто может писать'], ['groupInvites', 'Приглашения в группы'], ['phone', 'Телефон']];
@@ -179,6 +179,9 @@ export function mount(root) {
         row('Резервные серверы', 'Переключаться автоматически при ошибках основного', apiFallback),
         h('div', { class: 'set-actions' }, resetApis),
         h('a', { class: 'set-link', href: 'https://slimchat.me/api/', target: '_blank', rel: 'noopener noreferrer' }, 'Документация API SlimChat ↗')),
+      section('refresh', 'Кэш и обновление', 'Полная очистка локальных кэшей (localStorage, sessionStorage) и перезагрузка приложения. Полезно при проблемах с отображением или после обновлений.',
+        h('div', { class: 'set-actions' },
+          h('button', { class: 'btn danger', onclick: () => { if (confirm('Очистить все локальные кэши и перезагрузить?')) clearCacheAndReload(); } }, icon('refresh', 18), 'Обновить (очистить кэш)'))),
       h('div', { class: 'set-actions' }, h('button', { class: 'btn danger', onclick: () => logout() }, icon('logout', 18), 'Выйти из аккаунта'))))));
 
   async function loadDevices() {

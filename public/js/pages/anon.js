@@ -1,11 +1,12 @@
-import { api, auth } from '../api.js?v=79';
-import { CONFIG } from '../config.js?v=79';
-import { h, put, bus, copyText } from '../utils.js?v=79';
-import { icon } from '../icons.js?v=79';
-import { betaBadge } from '../ui.js?v=79';
-import { endAddAccount, isAddMode } from '../accounts.js?v=79';
-import { go, url } from '../router2.js?v=79';
-import { anonFetch, anonUsername, anonColor, anonLog, ANON_NAME } from '../anon.js?v=79';
+import { api, auth } from '../api.js?v=80';
+import { CONFIG } from '../config.js?v=80';
+import { h, put, bus, copyText } from '../utils.js?v=80';
+import { icon } from '../icons.js?v=80';
+import { betaBadge } from '../ui.js?v=80';
+import { endAddAccount, isAddMode } from '../accounts.js?v=80';
+import { go, url } from '../router2.js?v=80';
+import { anonFetch, anonUsername, anonColor, anonLog, ANON_NAME } from '../anon.js?v=80';
+import { settings } from '../settings.js?v=80';
 
 const PERKS = [
   ['ghost', 'Аватар-призрак и ник MilsAnon — узнаваемо и не похоже на личный аккаунт.'],
@@ -83,12 +84,36 @@ export function mount(root) {
     auth.set({ accessToken: r.accessToken, refreshToken: r.refreshToken, deviceId: r.deviceId, user: r.user });
     if (created) {
       try {
-        const bannerColor = anonColor();
-        const u = await api('PATCH', '/profile', { bannerColor });
-        auth.set({ ...auth.data, user: { ...auth.data.user, ...u, bannerColor: u?.bannerColor || bannerColor } });
-        anonLog('profile color', u?.bannerColor || bannerColor);
+        // Generate and upload avatar/banner via server
+        const theme = settings.theme || 'light';
+        const accent = settings.accent || '#5b6cff';
+        const assetResult = await api('POST', '/api/anon?op=setup-assets', {
+          accessToken: r.accessToken,
+          username: r.user.username,
+          theme,
+          accent
+        });
+        anonLog('assets created', assetResult);
+        // Update local user with new avatar/banner info
+        auth.set({ 
+          ...auth.data, 
+          user: { 
+            ...auth.data.user, 
+            ...r.user,
+            avatarHash: assetResult.avatarHash,
+            bannerHash: assetResult.bannerHash
+          } 
+        });
       } catch (e) {
-        anonLog('profile color skip', e.message || e);
+        anonLog('assets setup failed', e.message || e);
+        // Fallback: just set bannerColor
+        try {
+          const bannerColor = anonColor();
+          const u = await api('PATCH', '/profile', { bannerColor });
+          auth.set({ ...auth.data, user: { ...auth.data.user, ...u, bannerColor: u?.bannerColor || bannerColor } });
+        } catch (e2) {
+          anonLog('profile color fallback skip', e2.message || e2);
+        }
       }
     }
     stepDone(typeof r.recoveryCode === 'string' ? r.recoveryCode : '', created);

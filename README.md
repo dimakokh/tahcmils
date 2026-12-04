@@ -1,5 +1,8 @@
 # TahcMils 👻 — альтернативный клиент SlimChat
 
+> **SlimChat API Documentation:** https://slimchat.me/api/  
+> **SlimChat Website:** https://slimchat.me/
+
 Документация API SlimChat: https://slimchat.me/api/
 
 API по умолчанию: `https://tahcmils.wisp.uno/api`

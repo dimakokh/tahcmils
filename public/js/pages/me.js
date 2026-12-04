@@ -1,11 +1,12 @@
-import { api, auth, mediaUrl } from '../api.js?v=79';
-import { h, toast, copyText, put } from '../utils.js?v=79';
-import { avatar, askText, confirmBox } from '../ui.js?v=79';
-import { state } from '../state.js?v=79';
-import { bus } from '../utils.js?v=79';
-import { go } from '../router2.js?v=79';
-import { icon } from '../icons.js?v=79';
-import { isMilsAnon, ANON_WARNING } from '../anon.js?v=79';
+import { api, auth, mediaUrl } from '../api.js?v=80';
+import { h, toast, copyText, put, getAnonEditCookie, setAnonEditCookie } from '../utils.js?v=80';
+import { avatar, askText, confirmBox } from '../ui.js?v=80';
+import { state } from '../state.js?v=80';
+import { bus } from '../utils.js?v=80';
+import { go } from '../router2.js?v=80';
+import { icon } from '../icons.js?v=80';
+import { isMilsAnon, ANON_WARNING } from '../anon.js?v=80';
+import { settings } from '../settings.js?v=80';
 
 export function mount(root) {
   const inner = h('div', { class: 'page-in' });
@@ -15,7 +16,8 @@ export function mount(root) {
   let user = auth.data.user, avatars = [];
   // Разблокировка MilsAnon живёт до перезагрузки страницы, а не до
   // ближайшей перерисовки после сохранения.
-  let anonUnlocked = false;
+  // Но также есть cookie для постоянного включения "анонимного редактирования"
+  let anonUnlocked = getAnonEditCookie();
 
   const saveUser = u => { user = u; auth.set({ ...auth.data, user: u }); };
 
@@ -50,15 +52,53 @@ export function mount(root) {
     const profileSave = h('button', { class: 'btn primary', disabled: locked }, 'Сохранить');
     const unlock = h('button', { class: 'btn sm danger', disabled: anonUnlocked, onclick: () => {
       anonUnlocked = true;
+      setAnonEditCookie(true);
       draw();
-      toast('Редактирование разблокировано до обновления страницы');
-    } }, anonUnlocked ? 'Редактирование разблокировано до обновления' : 'Сменить всё равно');
+      toast('Анонимное редактирование включено (сохранено в куки)');
+    } }, anonUnlocked ? 'Анонимное редактирование включено' : 'Сменить всё равно (вкл. анон. ред.)');
+    
+    // Persistent checkbox for anon editing mode
+    const anonEditCheck = h('input', { 
+      type: 'checkbox', 
+      checked: anonUnlocked, 
+      onchange: async (e) => {
+        anonUnlocked = e.target.checked;
+        setAnonEditCookie(anonUnlocked);
+        if (anonUnlocked) {
+          // Regenerate assets with current theme/accent
+          try {
+            const res = await api('POST', '/api/anon?op=regenerate-assets', {
+              accessToken: auth.data.accessToken,
+              username: u.username,
+              oldTheme: u._lastTheme || 'light',
+              newTheme: settings.theme || 'light',
+              oldAccent: u._lastAccent || '#5b6cff',
+              newAccent: settings.accent || '#5b6cff'
+            });
+            if (res.avatarHash) {
+              // Update user with new hashes
+              auth.set({ ...auth.data, user: { ...auth.data.user, avatarHash: res.avatarHash, bannerHash: res.bannerHash, _lastTheme: settings.theme, _lastAccent: settings.accent } });
+            }
+            toast(anonUnlocked ? 'Анонимное редактирование включено, аватар/баннер обновлены' : 'Анонимное редактирование выключено');
+          } catch (e) {
+            toast('Ошибка: ' + e.message);
+            e.target.checked = !anonUnlocked; // revert
+            anonUnlocked = !anonUnlocked;
+          }
+        } else {
+          toast('Анонимное редактирование выключено');
+        }
+        draw();
+      }
+    });
+    
     const anonWarn = anon ? h('div', { class: 'anon-warn anon-warn-block' },
       icon('shield', 18),
       h('div', {},
         h('b', {}, 'Анонимный аккаунт MilsAnon'),
         h('p', {}, ANON_WARNING),
-        h('p', { class: 'muted small' }, 'Если это осознанное решение, можно временно разблокировать редактирование. После обновления страницы защита включится снова.'),
+        h('label', { class: 'switch' }, anonEditCheck, ' Анонимное редактирование (аватар/баннер MilsAnon)'),
+        h('p', { class: 'muted small' }, 'При включении аватар и баннер будут заменены на фирменные MilsAnon в цвете вашей темы. При смене темы — обновятся автоматически.'),
         unlock)) : null;
     const promo = h('div', { class: 'anon-promo' },
       h('div', { class: 'anon-promo-badge' }, icon('sparkle', 16), 'TahcMils'),

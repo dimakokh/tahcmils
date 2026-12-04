@@ -1,4 +1,4 @@
-import { isUrlAttr, safeStyle, safeUrl } from './sanitize.js?v=79';
+import { isUrlAttr, safeStyle, safeUrl } from './sanitize.js?v=80';
 
 export const $ = (s, r = document) => r.querySelector(s);
 
@@ -64,3 +64,31 @@ export async function copyText(t) {
 
 // replaceChildren, который не превращает null/false в текст «null»
 export const put = (el, ...kids) => el.replaceChildren(...kids.flat().filter(k => k != null && k !== false));
+
+// Cookie helpers for anon editing setting
+export function setAnonEditCookie(enabled) {
+  const days = enabled ? 3650 : -1; // 10 years or delete
+  document.cookie = `tm_anon_edit=${enabled ? '1' : '0'}; max-age=${enabled ? 315360000 : 0}; path=/; SameSite=Lax`;
+}
+
+export function getAnonEditCookie() {
+  const match = document.cookie.match(/(?:^|; )tm_anon_edit=([^;]*)/);
+  return match ? match[1] === '1' : false;
+}
+
+// Clear all local caches and reload
+export function clearCacheAndReload() {
+  // Clear localStorage caches
+  const keysToRemove = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (key && (key.startsWith('tm_') || key.startsWith('sw-') || key.startsWith('cache-'))) {
+      keysToRemove.push(key);
+    }
+  }
+  keysToRemove.forEach(k => localStorage.removeItem(k));
+  // Clear sessionStorage
+  sessionStorage.clear();
+  // Reload
+  location.reload();
+}

@@ -1,8 +1,8 @@
-import { h } from './utils.js?v=79';
-import { mediaUrl, auth } from './api.js?v=79';
-import { icon, iconButton } from './icons.js?v=79';
-import { isMilsAnon, anonInk } from './anon.js?v=79';
-import { safeColor } from './sanitize.js?v=79';
+import { h } from './utils.js?v=80';
+import { mediaUrl, auth } from './api.js?v=80';
+import { icon, iconButton } from './icons.js?v=80';
+import { isMilsAnon, anonInk } from './anon.js?v=80';
+import { safeColor } from './sanitize.js?v=80';
 
 const ICONS = { '✚': 'plus', '＋': 'plus', '🔍': 'search', '⋮': 'more', '🗄': 'archive', '✕': 'close', '🔔': 'bell', '🔕': 'bellOff', '⏳': 'clock', '🎁': 'gift', '📊': 'poll', '↩': 'reply', '📌': 'pin', '✎': 'edit', '🗑': 'trash' };
 export const ibtn = (text, title, onclick) => ICONS[text]
