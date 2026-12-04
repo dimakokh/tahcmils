@@ -1,6 +1,6 @@
-import { CONFIG } from './config.js?v=83';
-import { bus } from './utils.js?v=83';
-import { safeColor } from './sanitize.js?v=83';
+import { CONFIG } from './config.js?v=84';
+import { bus } from './utils.js?v=84';
+import { safeColor } from './sanitize.js?v=84';
 
 const KEY = 'tm_settings';
 const THEMES = ['auto', 'light', 'dark'];

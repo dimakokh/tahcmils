@@ -1,13 +1,13 @@
-import { api, auth, mediaUrl } from '../api.js?v=83';
-import { h, toast, copyText, put, getAnonEditCookie, setAnonEditCookie } from '../utils.js?v=83';
-import { avatar, askText, confirmBox } from '../ui.js?v=83';
-import { state } from '../state.js?v=83';
-import { bus } from '../utils.js?v=83';
-import { go } from '../router2.js?v=83';
-import { icon } from '../icons.js?v=83';
-import { isMilsAnon, ANON_WARNING } from '../anon.js?v=83';
-import { settings } from '../settings.js?v=83';
-import { ensureAnonAssets } from '../anon-assets.js?v=83';
+import { api, auth, mediaUrl } from '../api.js?v=84';
+import { h, toast, copyText, put, getAnonEditCookie, setAnonEditCookie } from '../utils.js?v=84';
+import { avatar, askText, confirmBox } from '../ui.js?v=84';
+import { state } from '../state.js?v=84';
+import { bus } from '../utils.js?v=84';
+import { go } from '../router2.js?v=84';
+import { icon } from '../icons.js?v=84';
+import { isMilsAnon, ANON_WARNING } from '../anon.js?v=84';
+import { settings } from '../settings.js?v=84';
+import { ensureAnonAssets } from '../anon-assets.js?v=84';
 
 export function mount(root) {
   const inner = h('div', { class: 'page-in' });

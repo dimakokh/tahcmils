@@ -1,11 +1,16 @@
 // Генерация аватара и баннера MilsAnon прямо в браузере (Canvas → PNG).
 // Никаких серверных зависимостей: файл создаётся локально и загружается
 // в SlimChat через multipart/form-data, поэтому аву видно со всех клиентов.
-import { api } from './api.js?v=83';
+//
+// Рисуем тот же SVG-призрак, что и на сайте (icons.js), и градиент
+// строится прямо из акцентного цвета настроек.
+import { api } from './api.js?v=84';
 
 const AVATAR_SIZE = 256;
 const BANNER_W = 800;
 const BANNER_H = 200;
+const DEFAULT_ACCENT = '#5b6cff';
+const GHOST_PATH = 'M5 20V10a7 7 0 0 1 14 0v10l-3-2-2 2-2-2-2 2-2-2z';
 
 // Быстрый детерминированный хэш (cyrb53). Одинаковый вход — одинаковый хэш.
 function hash53(str) {
@@ -28,91 +33,80 @@ function effectiveTheme(theme) {
   catch { return 'light'; }
 }
 
-function hexToHue(hex) {
-  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
-  if (!m) return 240;
+function normalizeAccent(value) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(value || '').trim());
+  return m ? '#' + m[1].toLowerCase() : DEFAULT_ACCENT;
+}
+
+function hexToRgb(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ''));
+  if (!m) return { r: 91, g: 108, b: 255 };
   const n = parseInt(m[1], 16);
-  const r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
-  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
-  if (!d) return 0;
-  let h;
-  if (max === r) h = ((g - b) / d) % 6;
-  else if (max === g) h = (b - r) / d + 2;
-  else h = (r - g) / d + 4;
-  h *= 60;
-  return h < 0 ? h + 360 : h;
+  return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
 }
 
-function hslToHex(h, s, l) {
-  if (![h, s, l].every(Number.isFinite)) { h = 240; s = 65; l = 50; }
-  h = ((h % 360) + 360) % 360;
-  s = Math.min(100, Math.max(0, s));
-  l = Math.min(100, Math.max(0, l));
-  const c = (1 - Math.abs(2 * l / 100 - 1)) * (s / 100);
-  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
-  const m = l / 100 - c / 2;
-  let r = 0, g = 0, b = 0;
-  if (h < 60) [r, g, b] = [c, x, 0];
-  else if (h < 120) [r, g, b] = [x, c, 0];
-  else if (h < 180) [r, g, b] = [0, c, x];
-  else if (h < 240) [r, g, b] = [0, x, c];
-  else if (h < 300) [r, g, b] = [x, 0, c];
-  else [r, g, b] = [c, 0, x];
-  const hex = n => Math.round((n + m) * 255).toString(16).padStart(2, '0');
-  return `#${hex(r)}${hex(g)}${hex(b)}`;
+function rgbToHex({ r, g, b }) {
+  const part = n => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0');
+  return `#${part(r)}${part(g)}${part(b)}`;
 }
 
-// Цвет зависит от ника + темы + акцента и полностью детерминирован.
-export function anonPalette(username, theme, accent) {
-  const seed = hash53(`${username || 'MilsAnon'}|${effectiveTheme(theme)}|${accent || '#5b6cff'}`);
-  const pick = (from, length, mod) => {
-    const v = parseInt(seed.slice(from, from + length), 36);
-    return (Number.isFinite(v) ? v : 0) % mod;
-  };
-  const base = hexToHue(accent) + (effectiveTheme(theme) === 'dark' ? 24 : 0);
-  const hue = (base + pick(0, 6, 64) - 32 + 360) % 360;
-  const sat = 58 + pick(6, 4, 18); // 58-76
-  const light = effectiveTheme(theme) === 'dark'
-    ? 38 + pick(10, 4, 10)  // 38-48
-    : 44 + pick(10, 4, 10); // 44-54
-  const bg = hslToHex(hue, sat, light);
-  const ink = contrastInk(bg);
-  return { hue, sat, light, bg, ink, hash: seed };
+function mix(hex, target, amount) {
+  const a = hexToRgb(hex), b = hexToRgb(target);
+  return rgbToHex({
+    r: a.r + (b.r - a.r) * amount,
+    g: a.g + (b.g - a.g) * amount,
+    b: a.b + (b.b - a.b) * amount
+  });
 }
 
-function contrastInk(hex) {
-  const m = /^#?([0-9a-f]{6})$/i.exec(hex);
-  if (!m) return '#ffffff';
-  const n = parseInt(m[1], 16);
-  const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+function inkFor(hex) {
+  const { r, g, b } = hexToRgb(hex);
   return (r * 299 + g * 587 + b * 114) / 1000 >= 150 ? '#111318' : '#ffffff';
 }
 
-// Ожидаемый хэш ассетов: ник + тема + акцент.
-export function anonAssetHash(username, theme, accent) {
-  return hash53(`asset|${username || 'MilsAnon'}|${effectiveTheme(theme)}|${accent || '#5b6cff'}`);
+// Акцентный цвет из настроек идёт прямо в градиент. Тема лишь слегка
+// меняет светлые и тёмные остановки, сам акцент остаётся точным.
+export function anonPalette(theme, accent) {
+  const th = effectiveTheme(theme);
+  const base = normalizeAccent(accent);
+  const top = mix(base, '#ffffff', th === 'dark' ? 0.16 : 0.34);
+  const bottom = mix(base, '#000000', th === 'dark' ? 0.44 : 0.26);
+  return {
+    theme: th,
+    accent: base,
+    bg: base,
+    top,
+    mid: base,
+    bottom,
+    ink: inkFor(base),
+    hash: hash53(`asset|${th}|${base}`)
+  };
 }
 
-function drawGhost(ctx, cx, cy, size, fill) {
-  ctx.fillStyle = fill;
+// Ожидаемый хэш ассетов: тема + акцент.
+export function anonAssetHash(theme, accent) {
+  return hash53(`asset|${effectiveTheme(theme)}|${normalizeAccent(accent)}`);
+}
+
+// Тот же призрак, что в icons.js: stroke 1.8, round cap/join.
+// box — сторона квадрата 24×24 в пикселях канвы.
+function drawGhost(ctx, cx, cy, box, color) {
+  const scale = box / 24;
+  ctx.save();
+  ctx.translate(cx - box / 2, cy - box / 2);
+  ctx.scale(scale, scale);
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = 1.8;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.stroke(new Path2D(GHOST_PATH));
+  // Глаза на сайте — точки от round linecap; рисуем их кружками.
   ctx.beginPath();
-  ctx.arc(cx, cy - size * 0.08, size * 0.34, Math.PI, 0);
-  ctx.lineTo(cx + size * 0.34, cy + size * 0.32);
-  const waves = 4;
-  for (let i = 1; i <= waves; i++) {
-    const x = cx + size * 0.34 - (i / waves) * size * 0.68;
-    const y = cy + size * 0.32 + (i % 2 === 0 ? size * 0.07 : -size * 0.07);
-    ctx.lineTo(x, y);
-  }
-  ctx.lineTo(cx - size * 0.34, cy + size * 0.32);
-  ctx.closePath();
+  ctx.arc(9, 10, 0.95, 0, Math.PI * 2);
+  ctx.arc(15, 10, 0.95, 0, Math.PI * 2);
   ctx.fill();
-  // глаза
-  ctx.fillStyle = fill === '#ffffff' ? '#111318' : '#ffffff';
-  ctx.beginPath();
-  ctx.arc(cx - size * 0.12, cy - size * 0.16, size * 0.055, 0, Math.PI * 2);
-  ctx.arc(cx + size * 0.12, cy - size * 0.16, size * 0.055, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.restore();
 }
 
 function canvasBlob(canvas) {
@@ -122,50 +116,65 @@ function canvasBlob(canvas) {
   });
 }
 
-export async function makeAvatarBlob(username, theme, accent) {
-  const p = anonPalette(username, theme, accent);
+function gradient(ctx, width, height, p) {
+  const g = ctx.createLinearGradient(0, 0, width, height);
+  g.addColorStop(0, p.top);
+  g.addColorStop(0.55, p.mid);
+  g.addColorStop(1, p.bottom);
+  return g;
+}
+
+export async function makeAvatarBlob(theme, accent) {
+  const p = anonPalette(theme, accent);
+  const size = AVATAR_SIZE;
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = AVATAR_SIZE;
+  canvas.width = canvas.height = size;
   const ctx = canvas.getContext('2d');
-  ctx.fillStyle = p.bg;
-  ctx.fillRect(0, 0, AVATAR_SIZE, AVATAR_SIZE);
-  // лёгкий объём
-  const g = ctx.createRadialGradient(AVATAR_SIZE * 0.3, AVATAR_SIZE * 0.2, 0, AVATAR_SIZE * 0.5, AVATAR_SIZE * 0.5, AVATAR_SIZE * 0.8);
-  g.addColorStop(0, 'rgba(255,255,255,0.18)');
-  g.addColorStop(1, 'rgba(0,0,0,0.12)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, AVATAR_SIZE, AVATAR_SIZE);
-  drawGhost(ctx, AVATAR_SIZE / 2, AVATAR_SIZE / 2, AVATAR_SIZE * 0.68, p.ink);
+
+  ctx.fillStyle = gradient(ctx, size, size, p);
+  ctx.fillRect(0, 0, size, size);
+  // Тот же блик, что у .anon-ghost::after на сайте.
+  const glow = ctx.createRadialGradient(size * 0.28, size * 0.08, 0, size * 0.5, size * 0.3, size * 0.8);
+  glow.addColorStop(0, 'rgba(255,255,255,0.28)');
+  glow.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, size, size);
+
+  drawGhost(ctx, size / 2, size / 2, size * 0.58, p.ink);
   return canvasBlob(canvas);
 }
 
-export async function makeBannerBlob(username, theme, accent) {
-  const p = anonPalette(username, theme, accent);
+export async function makeBannerBlob(theme, accent) {
+  const p = anonPalette(theme, accent);
   const canvas = document.createElement('canvas');
   canvas.width = BANNER_W;
   canvas.height = BANNER_H;
   const ctx = canvas.getContext('2d');
-  const g = ctx.createLinearGradient(0, 0, BANNER_W, BANNER_H);
-  g.addColorStop(0, p.bg);
-  g.addColorStop(1, hslToHex(p.hue, p.sat, Math.max(18, p.light - 16)));
-  ctx.fillStyle = g;
+
+  ctx.fillStyle = gradient(ctx, BANNER_W, BANNER_H, p);
   ctx.fillRect(0, 0, BANNER_W, BANNER_H);
-  // мягкие блики
-  const glow = ctx.createRadialGradient(BANNER_W * 0.22, BANNER_H * 0.15, 0, BANNER_W * 0.22, BANNER_H * 0.15, BANNER_H);
-  glow.addColorStop(0, 'rgba(255,255,255,0.25)');
+
+  const glow = ctx.createRadialGradient(BANNER_W * 0.22, BANNER_H * 0.08, 0, BANNER_W * 0.28, BANNER_H * 0.2, BANNER_H);
+  glow.addColorStop(0, 'rgba(255,255,255,0.24)');
   glow.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, BANNER_W, BANNER_H);
-  // призрак слева
-  drawGhost(ctx, BANNER_H * 0.55, BANNER_H / 2, BANNER_H * 0.62, p.ink);
-  // название
-  ctx.fillStyle = p.ink;
+
+  const text = 'TahcMils';
   ctx.font = '800 52px system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif';
+  const ghostBox = BANNER_H * 0.62;
+  const gap = BANNER_H * 0.10;
+  const groupW = ghostBox + gap + ctx.measureText(text).width;
+  const startX = (BANNER_W - groupW) / 2;
+
+  drawGhost(ctx, startX + ghostBox / 2, BANNER_H / 2, ghostBox, p.ink);
+
+  ctx.fillStyle = p.ink;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.shadowColor = 'rgba(0,0,0,0.22)';
+  ctx.shadowColor = p.ink === '#ffffff' ? 'rgba(0,0,0,0.28)' : 'rgba(255,255,255,0.35)';
   ctx.shadowBlur = 8;
-  ctx.fillText('TahcMils', BANNER_H * 0.95, BANNER_H / 2);
+  ctx.fillText(text, startX + ghostBox + gap, BANNER_H / 2 + 2);
   return canvasBlob(canvas);
 }
 
@@ -191,16 +200,16 @@ function uploadAsset(field, blob, filename) {
 const uploadedUser = res => res?.user || res || null;
 
 // Убедиться, что у анона есть MilsAnon-аватар и баннер под текущую тему.
-// Если хэш (ник+тема+акцент) совпадает с сохранённым — ничего не делаем.
+// Если хэш (тема+акцент) совпадает с сохранённым — ничего не делаем.
 export async function ensureAnonAssets(user, theme, accent, { force = false } = {}) {
   if (!user?.id) return null;
-  const hash = anonAssetHash(user.username, theme, accent);
+  const hash = anonAssetHash(theme, accent);
   const saved = storedAnonAssets(user.id);
   if (!force && saved?.hash === hash) return { unchanged: true, hash };
 
   const [avatarBlob, bannerBlob] = await Promise.all([
-    makeAvatarBlob(user.username, theme, accent),
-    makeBannerBlob(user.username, theme, accent)
+    makeAvatarBlob(theme, accent),
+    makeBannerBlob(theme, accent)
   ]);
 
   kkLog('assets', 'uploading', hash);
@@ -212,7 +221,7 @@ export async function ensureAnonAssets(user, theme, accent, { force = false } = 
   storeAnonAssets(user.id, {
     hash,
     theme: effectiveTheme(theme),
-    accent,
+    accent: normalizeAccent(accent),
     avatarUrl: merged.avatarUrl || null,
     bannerUrl: merged.bannerUrl || null,
     at: Date.now()

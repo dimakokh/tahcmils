@@ -1,13 +1,13 @@
-import { api, auth } from '../api.js?v=83';
-import { CONFIG } from '../config.js?v=83';
-import { h, put, bus, copyText } from '../utils.js?v=83';
-import { icon } from '../icons.js?v=83';
-import { betaBadge } from '../ui.js?v=83';
-import { endAddAccount, isAddMode } from '../accounts.js?v=83';
-import { go, url } from '../router2.js?v=83';
-import { anonFetch, anonUsername, anonLog, ANON_NAME } from '../anon.js?v=83';
-import { settings } from '../settings.js?v=83';
-import { ensureAnonAssets, anonPalette } from '../anon-assets.js?v=83';
+import { api, auth } from '../api.js?v=84';
+import { CONFIG } from '../config.js?v=84';
+import { h, put, bus, copyText } from '../utils.js?v=84';
+import { icon } from '../icons.js?v=84';
+import { betaBadge } from '../ui.js?v=84';
+import { endAddAccount, isAddMode } from '../accounts.js?v=84';
+import { go, url } from '../router2.js?v=84';
+import { anonFetch, anonUsername, anonLog, ANON_NAME } from '../anon.js?v=84';
+import { settings } from '../settings.js?v=84';
+import { ensureAnonAssets, anonPalette } from '../anon-assets.js?v=84';
 
 const PERKS = [
   ['ghost', 'Аватар-призрак и ник MilsAnon — узнаваемо и не похоже на личный аккаунт.'],
@@ -89,7 +89,7 @@ export function mount(root) {
       // Цвет зависит только от ника, темы и акцента — не от рандома.
       const theme = settings.theme || 'auto';
       const accent = settings.accent || '#5b6cff';
-      const bannerColor = anonPalette(r.user.username, theme, accent).bg;
+      const bannerColor = anonPalette(theme, accent).bg;
       try {
         await ensureAnonAssets(auth.data.user, theme, accent, { force: true });
         auth.set({ ...auth.data, user: { ...auth.data.user, ...(await api('PATCH', '/profile', { bannerColor })) } });

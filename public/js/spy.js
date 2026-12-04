@@ -1,9 +1,9 @@
 // Локальный архив удалённых сообщений. Записи остаются только в этом браузере.
 // Удалённые сообщения хранятся в отдельном store и НЕ очищаются автоматически.
-import { auth, apiFetch } from './api.js?v=83';
-import { settings } from './settings.js?v=83';
-import { bus } from './utils.js?v=83';
-import { state, chatTitle } from './state.js?v=83';
+import { auth, apiFetch } from './api.js?v=84';
+import { settings } from './settings.js?v=84';
+import { bus } from './utils.js?v=84';
+import { state, chatTitle } from './state.js?v=84';
 
 const DB = 'tahcmils-spy';
 const DELETED_STORE = 'deleted';

@@ -1,4 +1,4 @@
-import { safeUrl } from './sanitize.js?v=83';
+import { safeUrl } from './sanitize.js?v=84';
 
 const DEFAULT_APIS = [
   'https://tahcmils.wispbyte.app/api',
