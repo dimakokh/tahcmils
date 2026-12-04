@@ -4,7 +4,8 @@
 //
 // Рисуем тот же SVG-призрак, что и на сайте (icons.js), и градиент
 // строится прямо из акцентного цвета настроек.
-import { api } from './api.js?v=84';
+import { api } from './api.js?v=85';
+import { isMilsAnon } from './anon.js?v=85';
 
 const AVATAR_SIZE = 256;
 const BANNER_W = 800;
@@ -202,7 +203,8 @@ const uploadedUser = res => res?.user || res || null;
 // Убедиться, что у анона есть MilsAnon-аватар и баннер под текущую тему.
 // Если хэш (тема+акцент) совпадает с сохранённым — ничего не делаем.
 export async function ensureAnonAssets(user, theme, accent, { force = false } = {}) {
-  if (!user?.id) return null;
+  // Жёсткая защита: обычным аккаунтам аватарки MilsAnon не генерируем.
+  if (!user?.id || !isMilsAnon(user)) return null;
   const hash = anonAssetHash(theme, accent);
   const saved = storedAnonAssets(user.id);
   if (!force && saved?.hash === hash) return { unchanged: true, hash };

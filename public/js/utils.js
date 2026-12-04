@@ -1,4 +1,4 @@
-import { isUrlAttr, safeStyle, safeUrl } from './sanitize.js?v=84';
+import { isUrlAttr, safeStyle, safeUrl } from './sanitize.js?v=85';
 
 export const $ = (s, r = document) => r.querySelector(s);
 
@@ -65,7 +65,7 @@ export async function copyText(t) {
 // replaceChildren, который не превращает null/false в текст «null»
 export const put = (el, ...kids) => el.replaceChildren(...kids.flat().filter(k => k != null && k !== false));
 
-// Cookie helpers for anon editing setting
+// Cookie helpers for anon settings
 export function setAnonEditCookie(enabled) {
   const maxAge = enabled ? 315360000 : 0; // 10 лет или удаление
   document.cookie = `tm_anon_edit=${enabled ? '1' : '0'}; max-age=${maxAge}; path=/; SameSite=Lax`;
@@ -74,6 +74,18 @@ export function setAnonEditCookie(enabled) {
 export function getAnonEditCookie() {
   const match = document.cookie.match(/(?:^|; )tm_anon_edit=([^;]*)/);
   return match ? match[1] === '1' : false;
+}
+
+// «Анонимные аватарки» включены по умолчанию для MilsAnon.
+// null — пользователь ещё ничего не выбирал.
+export function setAnonAvatarsCookie(enabled) {
+  const maxAge = enabled ? 315360000 : 0;
+  document.cookie = `tm_anon_avatars=${enabled ? '1' : '0'}; max-age=${maxAge}; path=/; SameSite=Lax`;
+}
+
+export function getAnonAvatarsCookie() {
+  const match = document.cookie.match(/(?:^|; )tm_anon_avatars=([^;]*)/);
+  return match ? match[1] === '1' : null;
 }
 
 // Hard refresh: unregister service workers, clear browser cache for this origin, reload
