@@ -1,4 +1,4 @@
-import { isUrlAttr, safeStyle, safeUrl } from './sanitize.js?v=85';
+import { isUrlAttr, safeStyle, safeUrl } from './sanitize.js?v=86';
 
 export const $ = (s, r = document) => r.querySelector(s);
 
@@ -76,17 +76,9 @@ export function getAnonEditCookie() {
   return match ? match[1] === '1' : false;
 }
 
-// «Анонимные аватарки» включены по умолчанию для MilsAnon.
-// null — пользователь ещё ничего не выбирал.
-export function setAnonAvatarsCookie(enabled) {
-  const maxAge = enabled ? 315360000 : 0;
-  document.cookie = `tm_anon_avatars=${enabled ? '1' : '0'}; max-age=${maxAge}; path=/; SameSite=Lax`;
-}
-
-export function getAnonAvatarsCookie() {
-  const match = document.cookie.match(/(?:^|; )tm_anon_avatars=([^;]*)/);
-  return match ? match[1] === '1' : null;
-}
+// Чистим cookie старой настройки «Анонимные аватарки»: теперь режим
+// привязан к блокировке редактирования, отдельного переключателя нет.
+try { document.cookie = 'tm_anon_avatars=; max-age=0; path=/'; } catch {}
 
 // Hard refresh: unregister service workers, clear browser cache for this origin, reload
 export async function clearCacheAndReload() {

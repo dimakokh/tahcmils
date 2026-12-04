@@ -4,8 +4,8 @@
 //
 // Рисуем тот же SVG-призрак, что и на сайте (icons.js), и градиент
 // строится прямо из акцентного цвета настроек.
-import { api } from './api.js?v=85';
-import { isMilsAnon } from './anon.js?v=85';
+import { api } from './api.js?v=86';
+import { isMilsAnon } from './anon.js?v=86';
 
 const AVATAR_SIZE = 256;
 const BANNER_W = 800;
@@ -37,6 +37,18 @@ function effectiveTheme(theme) {
 function normalizeAccent(value) {
   const m = /^#?([0-9a-f]{6})$/i.exec(String(value || '').trim());
   return m ? '#' + m[1].toLowerCase() : DEFAULT_ACCENT;
+}
+
+// Сравниваем URL, игнорируя query/hash и хост: сервер может вернуть
+// относительный или абсолютный адрес одного и того же файла.
+export function sameAnonAsset(a, b) {
+  const key = value => {
+    if (!value) return '';
+    try { return new URL(value, location.origin).pathname.replace(/\/+$/, ''); }
+    catch { return String(value).split(/[?#]/)[0].replace(/\/+$/, ''); }
+  };
+  const x = key(a), y = key(b);
+  return !!x && x === y;
 }
 
 function hexToRgb(hex) {
@@ -207,7 +219,12 @@ export async function ensureAnonAssets(user, theme, accent, { force = false } = 
   if (!user?.id || !isMilsAnon(user)) return null;
   const hash = anonAssetHash(theme, accent);
   const saved = storedAnonAssets(user.id);
-  if (!force && saved?.hash === hash) return { unchanged: true, hash };
+  // Если аватар или баннер поменяли снаружи (или убрали), хэш уже не
+  // гарантирует актуальность — тогда пересоздаём ассеты.
+  const changedUrl =
+    (saved?.avatarUrl && !sameAnonAsset(user.avatarUrl, saved.avatarUrl)) ||
+    (saved?.bannerUrl && !sameAnonAsset(user.bannerUrl, saved.bannerUrl));
+  if (!force && saved?.hash === hash && !changedUrl) return { unchanged: true, hash };
 
   const [avatarBlob, bannerBlob] = await Promise.all([
     makeAvatarBlob(theme, accent),

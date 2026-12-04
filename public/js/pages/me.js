@@ -1,13 +1,13 @@
-import { api, auth, mediaUrl } from '../api.js?v=85';
-import { h, toast, copyText, put, getAnonEditCookie, setAnonEditCookie, getAnonAvatarsCookie, setAnonAvatarsCookie } from '../utils.js?v=85';
-import { avatar, askText, confirmBox } from '../ui.js?v=85';
-import { state } from '../state.js?v=85';
-import { bus } from '../utils.js?v=85';
-import { go } from '../router2.js?v=85';
-import { icon } from '../icons.js?v=85';
-import { isMilsAnon, ANON_WARNING } from '../anon.js?v=85';
-import { settings } from '../settings.js?v=85';
-import { ensureAnonAssets } from '../anon-assets.js?v=85';
+import { api, auth, mediaUrl } from '../api.js?v=86';
+import { h, toast, copyText, put, getAnonEditCookie, setAnonEditCookie } from '../utils.js?v=86';
+import { avatar, askText, confirmBox } from '../ui.js?v=86';
+import { state } from '../state.js?v=86';
+import { bus } from '../utils.js?v=86';
+import { go } from '../router2.js?v=86';
+import { icon } from '../icons.js?v=86';
+import { isMilsAnon, ANON_WARNING } from '../anon.js?v=86';
+import { settings } from '../settings.js?v=86';
+import { applyAnonLock } from '../anon-lock.js?v=86';
 
 export function mount(root) {
   const inner = h('div', { class: 'page-in' });
@@ -15,40 +15,35 @@ export function mount(root) {
   let dead = false;
   const off = bus.on('coinsvalue', () => { if (!dead) draw(); });
   let user = auth.data.user, avatars = [];
-  // Редактирование MilsAnon по-прежнему закрыто, пока не нажали
-  // «Сменить всё равно». А вот анонимные аватарки включены по умолчанию
-  // и только для анонимных аккаунтов.
+  // Редактирование MilsAnon закрыто, пока не нажали «Сменить всё равно».
+  // Пока закрыто — аватарки, приватность и история аватарок анонимные.
   let anonUnlocked = getAnonEditCookie();
-  let anonAvatars = getAnonAvatarsCookie();
-  if (anonAvatars == null) anonAvatars = isMilsAnon(user);
 
   const saveUser = u => { user = u; auth.set({ ...auth.data, user: u }); };
 
   async function load() {
     try { saveUser((await api('GET', '/auth/me')).user); } catch {}
-    // Пересчитываем значение по умолчанию после свежих данных об аккаунте:
-    // выбора в cookie нет → включено только для MilsAnon.
-    const storedAvatars = getAnonAvatarsCookie();
-    anonAvatars = storedAvatars == null ? isMilsAnon(user) : storedAvatars;
+    try { await syncAssets(); } catch {}
+    // История берётся после синхронизации: в анонимном режиме она уже
+    // почищена до одной текущей аватарки.
     try { avatars = (await api('GET', `/users/${user.id}/avatars`)).items || []; } catch {}
-    await syncAssets();
     draw();
   }
 
-  // Пока включены «Анонимные аватарки», держим аватар и баннер MilsAnon
-  // в актуальном цвете темы. Одинаковый хэш — ничего не перезагружаем.
+  // Пока редактирование заблокировано, держим аватар и баннер MilsAnon
+  // в актуальном цвете темы, анонимную приватность и чистую историю.
+  // Одинаковый хэш — ничего не перезагружаем.
   // Для обычных аккаунтов эта функция не делает ничего.
   async function syncAssets(force = false) {
-    if (!isMilsAnon(user) || !anonAvatars) return;
-    try {
-      const res = await ensureAnonAssets(user, settings.theme, settings.accent, { force });
-      if (res?.user) saveUser({ ...user, ...res.user });
-    } catch {}
+    if (!isMilsAnon(user) || anonUnlocked) return null;
+    const res = await applyAnonLock(user, settings.theme, settings.accent, { force });
+    if (res?.user) saveUser({ ...user, ...res.user });
+    return res;
   }
 
   async function upload(kind, file) {
     if (!file) return;
-    if (isMilsAnon(user)) { toast('У MilsAnon аватар и баннер создаются автоматически'); return; }
+    if (isMilsAnon(user) && !anonUnlocked) { toast('У MilsAnon аватар и баннер создаются автоматически'); return; }
     const fd = new FormData(); fd.append('file', file);
     try { saveUser(await api('POST', '/profile/' + kind, fd)); await load(); toast('Готово'); } catch (e) { toast(e.message); }
   }
@@ -70,45 +65,36 @@ export function mount(root) {
     const profileLink = h('a', { class: 'profile-link', href: 'https://slimchat.me/g/' + encodeURIComponent(u.username || ''), target: '_blank', rel: 'noopener noreferrer' }, 'slimchat.me/g/' + (u.username || ''));
     const nickSave = h('button', { class: 'btn', disabled: locked }, 'Сменить');
     const profileSave = h('button', { class: 'btn primary', disabled: locked }, 'Сохранить');
-    const unlock = h('button', { class: 'btn sm danger', disabled: anonUnlocked, onclick: () => {
-      anonUnlocked = true;
-      setAnonEditCookie(true);
-      draw();
-      toast('Редактирование профиля разблокировано');
-    } }, anonUnlocked ? 'Редактирование разблокировано' : 'Сменить всё равно');
-
-    // «Анонимные аватарки» — включены по умолчанию для MilsAnon.
-    // Для обычных аккаунтов этот блок вообще не рисуется, а syncAssets
-    // дополнительно проверяет isMilsAnon.
-    const anonAvatarsCheck = h('input', {
-      type: 'checkbox',
-      checked: anonAvatars,
-      onchange: async e => {
-        anonAvatars = e.target.checked;
-        setAnonAvatarsCookie(anonAvatars);
-        if (anonAvatars) {
-          try {
-            const res = await ensureAnonAssets(user, settings.theme, settings.accent, { force: true });
-            if (res?.user) saveUser({ ...user, ...res.user });
-            toast('Анонимные аватарки включены');
-          } catch (err) {
-            toast('Не удалось обновить аватар/баннер: ' + (err.message || err));
-          }
-        } else {
-          toast('Анонимные аватарки выключены');
-        }
+    const unlock = h('button', { class: 'btn sm danger', onclick: async () => {
+      if (!anonUnlocked) {
+        anonUnlocked = true;
+        setAnonEditCookie(true);
         draw();
+        toast('Редактирование профиля разблокировано');
+        return;
       }
-    });
+      anonUnlocked = false;
+      setAnonEditCookie(false);
+      draw();
+      toast('Возвращаем анонимный режим…');
+      try {
+        await syncAssets(true);
+        try { avatars = (await api('GET', `/users/${user.id}/avatars`)).items || []; } catch {}
+        draw();
+        toast('Редактирование заблокировано: аватарки, приватность и история обновлены');
+      } catch (e) {
+        draw();
+        toast('Анонимный режим включён не полностью: ' + (e.message || e));
+      }
+    } }, anonUnlocked ? 'Заблокировать снова' : 'Сменить всё равно');
 
     const anonWarn = anon ? h('div', { class: 'anon-warn anon-warn-block' },
       icon('shield', 18),
       h('div', {},
         h('b', {}, 'Анонимный аккаунт MilsAnon'),
         h('p', {}, ANON_WARNING),
-        h('label', { class: 'switch' }, anonAvatarsCheck, ' Анонимные аватарки'),
-        h('p', { class: 'muted small' }, 'Включены по умолчанию только для MilsAnon. Пока включены, аватар и баннер автоматически заменяются фирменными в цветах вашей темы и обновляются при смене темы или акцента. Для обычных аккаунтов не применяются.'),
-        h('p', { class: 'muted small' }, 'Редактирование имени и профиля по-прежнему закрыто, пока не нажмёте «Сменить всё равно».'),
+        h('p', { class: 'muted small' }, 'Пока редактирование заблокировано, TahcMils сам ставит фирменные аватар и баннер в цветах темы, включает анонимную приватность и оставляет в истории аватарок только текущую.'),
+        h('p', { class: 'muted small' }, '«Сменить всё равно» разблокирует профиль. «Заблокировать снова» вернёт анонимный режим и заново применит аватарки, приватность и чистку истории.'),
         unlock)) : null;
     const promo = h('div', { class: 'anon-promo' },
       h('div', { class: 'anon-promo-badge' }, icon('sparkle', 16), 'TahcMils'),
@@ -145,13 +131,13 @@ export function mount(root) {
         h('div', {}, h('div', { class: 'muted small' }, 'Баланс'), h('div', { class: 'pname inline balance' }, icon('coin', 26), h('span', {}, state.coins))),
         h('button', { class: 'btn', onclick: () => go('/web/profile/' + u.id) }, 'Как меня видят')),
       h('h3', {}, 'Фото'),
-      anon
-        ? h('p', { class: 'muted small' }, 'У MilsAnon аватар и баннер создаются автоматически в цветах вашей темы и обновляются при смене темы или акцента. Отключить можно галочкой «Анонимные аватарки» ниже.')
+      anon && !anonUnlocked
+        ? h('p', { class: 'muted small' }, 'У MilsAnon аватар и баннер создаются автоматически в цветах вашей темы и обновляются при смене темы или акцента. Нажмите «Сменить всё равно», чтобы загрузить свои.')
         : h('div', { class: 'inline' }, avatar(u.avatarUrl, u.displayName, 72, { color: u.bannerColor }),
           h('label', { class: 'btn' }, 'Загрузить аватар', avInp), h('label', { class: 'btn' }, 'Шапка', bnInp),
           u.avatarUrl ? h('button', { class: 'btn', onclick: async () => { try { saveUser(await api('PATCH', '/profile', { avatarUrl: null })); load(); } catch (e) { toast(e.message); } } }, 'Убрать аватар') : null,
           u.bannerUrl ? h('button', { class: 'btn', onclick: async () => { try { saveUser(await api('PATCH', '/profile', { bannerUrl: null })); load(); } catch (e) { toast(e.message); } } }, 'Убрать шапку') : null),
-      !anon && avatars.length ? h('div', { class: 'strip', style: 'margin-top:10px' }, avatars.map(a => {
+      (!anon || anonUnlocked) && avatars.length ? h('div', { class: 'strip', style: 'margin-top:10px' }, avatars.map(a => {
         const box = h('div', { style: 'position:relative' });
         const img = h('img', { alt: '', style: 'width:72px;height:72px;object-fit:cover;border-radius:12px' });
         mediaUrl(a.url).then(x => { img.src = x; }).catch(() => {});

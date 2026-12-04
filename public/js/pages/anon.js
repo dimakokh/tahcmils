@@ -1,13 +1,14 @@
-import { api, auth } from '../api.js?v=85';
-import { CONFIG } from '../config.js?v=85';
-import { h, put, bus, copyText } from '../utils.js?v=85';
-import { icon } from '../icons.js?v=85';
-import { betaBadge } from '../ui.js?v=85';
-import { endAddAccount, isAddMode } from '../accounts.js?v=85';
-import { go, url } from '../router2.js?v=85';
-import { anonFetch, anonUsername, anonLog, ANON_NAME } from '../anon.js?v=85';
-import { settings } from '../settings.js?v=85';
-import { ensureAnonAssets, anonPalette } from '../anon-assets.js?v=85';
+import { api, auth } from '../api.js?v=86';
+import { CONFIG } from '../config.js?v=86';
+import { h, put, bus, copyText, setAnonEditCookie } from '../utils.js?v=86';
+import { icon } from '../icons.js?v=86';
+import { betaBadge } from '../ui.js?v=86';
+import { endAddAccount, isAddMode } from '../accounts.js?v=86';
+import { go, url } from '../router2.js?v=86';
+import { anonFetch, anonUsername, anonLog, ANON_NAME } from '../anon.js?v=86';
+import { settings } from '../settings.js?v=86';
+import { anonPalette } from '../anon-assets.js?v=86';
+import { applyAnonLock } from '../anon-lock.js?v=86';
 
 const PERKS = [
   ['ghost', 'Аватар-призрак и ник MilsAnon — узнаваемо и не похоже на личный аккаунт.'],
@@ -83,6 +84,9 @@ export function mount(root) {
     endAddAccount();
     dropMail();
     auth.set({ accessToken: r.accessToken, refreshToken: r.refreshToken, deviceId: r.deviceId, user: r.user });
+    // Новый/вход в MilsAnon всегда начинается с заблокированного профиля:
+    // так сразу включаются анонимные аватарки, приватность и чистая история.
+    setAnonEditCookie(false);
     if (created) {
       // Аватар и баннер генерируются прямо в браузере (Canvas → PNG) и
       // загружаются на сервер SlimChat, поэтому их видно со всех клиентов.
@@ -91,8 +95,9 @@ export function mount(root) {
       const accent = settings.accent || '#5b6cff';
       const bannerColor = anonPalette(theme, accent).bg;
       try {
-        await ensureAnonAssets(auth.data.user, theme, accent, { force: true });
-        auth.set({ ...auth.data, user: { ...auth.data.user, ...(await api('PATCH', '/profile', { bannerColor })) } });
+        const res = await applyAnonLock(auth.data.user, theme, accent, { force: true });
+        const u = await api('PATCH', '/profile', { bannerColor });
+        auth.set({ ...auth.data, user: { ...auth.data.user, ...(res?.user || {}), ...(u || {}), bannerColor: u?.bannerColor || bannerColor } });
         anonLog('assets ready', bannerColor);
       } catch (e) {
         anonLog('assets skip', e.message || e);

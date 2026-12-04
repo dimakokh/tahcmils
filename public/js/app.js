@@ -1,22 +1,22 @@
-import { route, go, resolve, url } from './router2.js?v=85';
-import { icon, iconButton } from './icons.js?v=85';
-import { auth, api } from './api.js?v=85';
-import { bus, h, getAnonAvatarsCookie } from './utils.js?v=85';
-import { state } from './state.js?v=85';
-import { settings, saveSettings, applyTheme } from './settings.js?v=85';
-import { isAddMode, sessions } from './accounts.js?v=85';
-import { openAccounts } from './accountpanel.js?v=85';
-import { avatar } from './ui.js?v=85';
-import { isMilsAnon } from './anon.js?v=85';
-import { ensureAnonAssets } from './anon-assets.js?v=85';
-import * as live from './live.js?v=85';
-import * as login from './pages/login.js?v=85';
-import * as anon from './pages/anon.js?v=85';
-import * as dialogs from './pages/dialogs.js?v=85';
-import * as profile from './pages/profile.js?v=85';
-import * as me from './pages/me.js?v=85';
-import * as search from './pages/search.js?v=85';
-import * as settingsPage from './pages/settings.js?v=85';
+import { route, go, resolve, url } from './router2.js?v=86';
+import { icon, iconButton } from './icons.js?v=86';
+import { auth, api } from './api.js?v=86';
+import { bus, h, getAnonEditCookie } from './utils.js?v=86';
+import { state } from './state.js?v=86';
+import { settings, saveSettings, applyTheme } from './settings.js?v=86';
+import { isAddMode, sessions } from './accounts.js?v=86';
+import { openAccounts } from './accountpanel.js?v=86';
+import { avatar } from './ui.js?v=86';
+import { isMilsAnon } from './anon.js?v=86';
+import { applyAnonLock } from './anon-lock.js?v=86';
+import * as live from './live.js?v=86';
+import * as login from './pages/login.js?v=86';
+import * as anon from './pages/anon.js?v=86';
+import * as dialogs from './pages/dialogs.js?v=86';
+import * as profile from './pages/profile.js?v=86';
+import * as me from './pages/me.js?v=86';
+import * as search from './pages/search.js?v=86';
+import * as settingsPage from './pages/settings.js?v=86';
 
 applyTheme();
 const root = document.getElementById('app');
@@ -34,12 +34,11 @@ let anonAssetsBusy = false;
 async function syncAnonAssets() {
   if (anonAssetsBusy) return;
   const user = auth.data?.user;
-  if (!user || !isMilsAnon(user)) return;
-  // null = пользователь ещё не трогал настройку → включено по умолчанию.
-  if (getAnonAvatarsCookie() === false) return;
+  // Анонимный режим работает только пока редактирование заблокировано.
+  if (!user || !isMilsAnon(user) || getAnonEditCookie()) return;
   anonAssetsBusy = true;
   try {
-    const res = await ensureAnonAssets(user, settings.theme, settings.accent);
+    const res = await applyAnonLock(user, settings.theme, settings.accent);
     if (res?.user) auth.set({ ...auth.data, user: { ...user, ...res.user } });
   } catch (e) {
     try { console.warn('[anon-assets]', e.message || e); } catch {}
