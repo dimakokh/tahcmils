@@ -1,7 +1,7 @@
 // Генерация аватара и баннера MilsAnon прямо в браузере (Canvas → PNG).
 // Никаких серверных зависимостей: файл создаётся локально и загружается
 // в SlimChat через multipart/form-data, поэтому аву видно со всех клиентов.
-import { api } from './api.js?v=82';
+import { api } from './api.js?v=83';
 
 const AVATAR_SIZE = 256;
 const BANNER_W = 800;
@@ -17,7 +17,9 @@ function hash53(str) {
   }
   h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
   h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+  // Фиксированная длина: иначе slice() может вернуть пустую строку,
+  // parseInt('') даёт NaN, и цвет превращается в #NaNNaNNaN.
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36).padStart(14, '0');
 }
 
 function effectiveTheme(theme) {
@@ -42,7 +44,10 @@ function hexToHue(hex) {
 }
 
 function hslToHex(h, s, l) {
+  if (![h, s, l].every(Number.isFinite)) { h = 240; s = 65; l = 50; }
   h = ((h % 360) + 360) % 360;
+  s = Math.min(100, Math.max(0, s));
+  l = Math.min(100, Math.max(0, l));
   const c = (1 - Math.abs(2 * l / 100 - 1)) * (s / 100);
   const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
   const m = l / 100 - c / 2;
@@ -60,12 +65,16 @@ function hslToHex(h, s, l) {
 // Цвет зависит от ника + темы + акцента и полностью детерминирован.
 export function anonPalette(username, theme, accent) {
   const seed = hash53(`${username || 'MilsAnon'}|${effectiveTheme(theme)}|${accent || '#5b6cff'}`);
+  const pick = (from, length, mod) => {
+    const v = parseInt(seed.slice(from, from + length), 36);
+    return (Number.isFinite(v) ? v : 0) % mod;
+  };
   const base = hexToHue(accent) + (effectiveTheme(theme) === 'dark' ? 24 : 0);
-  const hue = (base + (parseInt(seed.slice(0, 6), 36) % 64) - 32 + 360) % 360;
-  const sat = 58 + (parseInt(seed.slice(6, 10), 36) % 18); // 58-76
+  const hue = (base + pick(0, 6, 64) - 32 + 360) % 360;
+  const sat = 58 + pick(6, 4, 18); // 58-76
   const light = effectiveTheme(theme) === 'dark'
-    ? 38 + (parseInt(seed.slice(10, 14), 36) % 10)  // 38-48
-    : 44 + (parseInt(seed.slice(10, 14), 36) % 10); // 44-54
+    ? 38 + pick(10, 4, 10)  // 38-48
+    : 44 + pick(10, 4, 10); // 44-54
   const bg = hslToHex(hue, sat, light);
   const ink = contrastInk(bg);
   return { hue, sat, light, bg, ink, hash: seed };
