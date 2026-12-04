@@ -1,7 +1,7 @@
-import { h } from './utils.js?v=74';
-import { mediaUrl } from './api.js?v=74';
-import { icon, iconButton } from './icons.js?v=74';
-import { isMilsAnon } from './anon.js?v=74';
+import { h } from './utils.js?v=75';
+import { mediaUrl } from './api.js?v=75';
+import { icon, iconButton } from './icons.js?v=75';
+import { isMilsAnon } from './anon.js?v=75';
 
 const ICONS = { '✚': 'plus', '＋': 'plus', '🔍': 'search', '⋮': 'more', '🗄': 'archive', '✕': 'close', '🔔': 'bell', '🔕': 'bellOff', '⏳': 'clock', '🎁': 'gift', '📊': 'poll', '↩': 'reply', '📌': 'pin', '✎': 'edit', '🗑': 'trash' };
 export const ibtn = (text, title, onclick) => ICONS[text]
@@ -27,14 +27,14 @@ export function avatar(url, name, size = 44) {
 export function modal(title, body, actions = []) {
   const close = () => { back.remove(); document.removeEventListener('keydown', esc); };
   const esc = e => { if (e.key === 'Escape') close(); };
-  const back = h('div', { class: 'modal-back', onpointerdown: e => { if (e.target === back) close(); } },
-    h('div', { class: 'modal' },
-      h('div', { class: 'modal-head' }, h('b', {}, title), iconButton('close', 'Закрыть', close)),
-      h('div', { class: 'modal-body' }, body),
-      actions.length ? h('div', { class: 'modal-foot' }, actions) : null));
+  const box = h('div', { class: 'modal' },
+    h('div', { class: 'modal-head' }, h('b', {}, title), iconButton('close', 'Закрыть', close)),
+    h('div', { class: 'modal-body' }, body),
+    actions.length ? h('div', { class: 'modal-foot' }, actions) : null);
+  const back = h('div', { class: 'modal-back', onpointerdown: e => { if (e.target === back) close(); } }, box);
   document.body.append(back);
   document.addEventListener('keydown', esc);
-  return { close };
+  return { close, box, back };
 }
 
 export function contextMenu(e, items) {

@@ -1,16 +1,16 @@
-import { api, auth } from '../api.js?v=74';
-import { h, fmtTime, fmtDay, uid, bus, toast, copyText } from '../utils.js?v=74';
-import { state, getMsgs, upsert, removeMsg, chatTitle, isSaved } from '../state.js?v=74';
-import { loadChats, syncChat, loadCachedChat, forgetChatCache, markRead, sendTyping, isGhost, nextPollIn, refreshNow } from '../live.js?v=74';
-import { settings, saveSettings } from '../settings.js?v=74';
-import { markLocal, localUnread, isLocalRead } from '../localread.js?v=74';
-import { go, url } from '../router2.js?v=74';
-import { icon, iconButton } from '../icons.js?v=74';
-import { avatar, contextMenu, confirmBox, modal, ibtn } from '../ui.js?v=74';
-import { renderMessage } from '../components/message.js?v=74';
-import { giftModal, pollModal, scheduleModal, scheduledModal, searchModal, pinsModal, groupInfo, newGroupModal, joinByLink } from '../components/modals.js?v=74';
-import { listArchived, deleteArchived, clearArchived, clearSpyCache, archiveClearedChat, spyMediaUrl, archiveDeleted, rememberMessage } from '../spy.js?v=74';
-import { formatText } from '../format.js?v=74';
+import { api, auth } from '../api.js?v=75';
+import { h, fmtTime, fmtDay, uid, bus, toast, copyText } from '../utils.js?v=75';
+import { state, getMsgs, upsert, removeMsg, chatTitle, isSaved } from '../state.js?v=75';
+import { loadChats, syncChat, loadCachedChat, forgetChatCache, markRead, sendTyping, isGhost, nextPollIn, refreshNow } from '../live.js?v=75';
+import { settings, saveSettings } from '../settings.js?v=75';
+import { markLocal, localUnread, isLocalRead } from '../localread.js?v=75';
+import { go, url } from '../router2.js?v=75';
+import { icon, iconButton } from '../icons.js?v=75';
+import { avatar, contextMenu, confirmBox, modal, ibtn } from '../ui.js?v=75';
+import { renderMessage } from '../components/message.js?v=75';
+import { giftModal, pollModal, scheduleModal, scheduledModal, searchModal, pinsModal, groupInfo, newGroupModal, joinByLink } from '../components/modals.js?v=75';
+import { listArchived, deleteArchived, clearArchived, clearSpyCache, archiveClearedChat, spyMediaUrl, archiveDeleted, rememberMessage } from '../spy.js?v=75';
+import { formatText } from '../format.js?v=75';
 
 const TTLS = [[0, 'выкл'], [60, '1 мин'], [3600, '1 ч'], [86400, '1 день'], [604800, '1 нед']];
 const clockTime = iso => new Date(iso).toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' });
@@ -415,18 +415,30 @@ export function mount(root, ctx) {
     } catch (e) { toast(e.message); }
   }
 
-  // Комментарии к посту канала. API сам находит группу обсуждения:
-  // GET/POST /chats/:chatId/messages/:messageId/comments.
+  // Комментарии к посту канала. Кнопка «Открыть чат» ведёт в группу обсуждения
+  // и переходит к корневому сообщению поста. Без неё — компактный список.
   async function commentsModal(m) {
     const chatId = m.chatId || state.current;
+    let discussionId = null, rootMessageId = null;
+
     const list = h('div', { class: 'comments-list' }, h('div', { class: 'muted pad' }, 'Загрузка…'));
     const input = h('textarea', { rows: 1, placeholder: 'Комментарий…', maxlength: 4000, onkeydown: e => {
       if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); }
     } });
     const sendBtn = iconButton('send', 'Отправить', () => submit(), 'primary');
+    const openDiscussion = async () => {
+      if (!discussionId) return;
+      try { await loadChats(); } catch (e) { console.warn('comments: loadChats', e); }
+      md.close();
+      go('/web/dialogs/' + discussionId);
+      if (rootMessageId) setTimeout(() => jump(rootMessageId), 300);
+    };
+    const openChatBtn = h('button', { class: 'btn sm hidden', onclick: openDiscussion },
+      icon('chat', 16), 'Открыть чат');
     const composer = h('div', { class: 'composer comments-composer' }, input, sendBtn);
     const box = h('div', { class: 'comments' }, list, composer);
-    modal('Комментарии', box);
+    const md = modal('Комментарии', box, [openChatBtn]);
+    md.box.classList.add('comments-modal');
 
     const commentRow = c => {
       const mine = c.senderId === me.id;
@@ -440,18 +452,18 @@ export function mount(root, ctx) {
     };
 
     async function load() {
-      try {
-        const r = await api('GET', `/chats/${chatId}/messages/${m.id}/comments`);
-        const visible = (r.comments || []).filter(c => !c.deletedAt);
-        m.commentCount = visible.length;
-        list.replaceChildren(...(visible.length
-          ? visible.map(commentRow)
-          : [h('div', { class: 'muted pad' }, r.chatId ? 'Пока нет комментариев' : 'У поста нет группы обсуждения')]));
-        composer.classList.toggle('hidden', !r.chatId);
-        renderMsgs();
-      } catch (e) {
-        list.replaceChildren(h('div', { class: 'muted pad' }, 'Не удалось загрузить комментарии: ' + e.message));
-      }
+      const r = await api('GET', `/chats/${chatId}/messages/${m.id}/comments`);
+      discussionId = r.chatId || null;
+      rootMessageId = r.rootMessageId || null;
+      openChatBtn.classList.toggle('hidden', !discussionId);
+      const visible = (r.comments || []).filter(c => !c.deletedAt);
+      m.commentCount = visible.length;
+      list.replaceChildren(...(visible.length
+        ? visible.map(commentRow)
+        : [h('div', { class: 'muted pad' }, r.chatId ? 'Пока нет комментариев' : 'У поста нет группы обсуждения')]));
+      composer.classList.toggle('hidden', !r.chatId);
+      renderMsgs();
+      return r;
     }
 
     let sending = false;
@@ -463,16 +475,19 @@ export function mount(root, ctx) {
         await api('POST', `/chats/${chatId}/messages/${m.id}/comments`, { body });
         input.value = ''; input.style.height = 'auto';
         await load();
+        list.scrollTop = list.scrollHeight;
       } catch (e) {
         toast(e.message + (e.retryAfter ? ` (${e.retryAfter} с)` : ''));
       } finally { sending = false; sendBtn.disabled = false; }
     }
 
+    try { await load(); }
+    catch (e) { list.replaceChildren(h('div', { class: 'muted pad' }, 'Не удалось загрузить комментарии: ' + e.message)); }
+
     input.addEventListener('input', () => {
       input.style.height = 'auto';
       input.style.height = Math.min(input.scrollHeight, 120) + 'px';
     });
-    await load();
     if (!composer.classList.contains('hidden')) input.focus();
   }
 

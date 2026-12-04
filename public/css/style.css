@@ -256,7 +256,15 @@ html,body{max-width:100%;overflow-x:hidden}
 .row.mine .mbtn{left:6px!important;right:auto!important}
 .row:hover .mbtn,.row:focus-within .mbtn{display:grid;transform:scale(1.06)}
 .bubble{padding-right:34px}
-@media(max-width:600px){.set-row{flex-wrap:wrap}}
+@media(max-width:600px){
+  .set-row{flex-wrap:wrap}
+  .modal-back:has(.comments-modal){padding:0;align-items:stretch}
+  .comments-modal{width:100%;max-width:100%;height:100dvh;max-height:100dvh;border-radius:0}
+  .comments-modal .modal-body{flex:1;display:flex;padding:10px 14px}
+  .comments-modal .comments{flex:1;min-height:0}
+  .comments-modal .comments-list{flex:1;max-height:none}
+  .comments-modal .modal-foot{padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px))}
+}
 
 /* Мультиаккаунт: кнопка в рейле и список сессий */
 .rail .acc-btn{position:relative;padding:0;overflow:visible}
