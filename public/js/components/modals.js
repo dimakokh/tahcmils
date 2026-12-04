@@ -1,11 +1,11 @@
-import { h, uid, toast, bus, copyText, fmtTime } from '../utils.js?v=76';
-import { api, auth } from '../api.js?v=76';
-import { modal, avatar, askText } from '../ui.js?v=76';
-import { GIFTS } from '../gifts.js?v=76';
-import { state, chatTitle } from '../state.js?v=76';
-import { go } from '../router2.js?v=76';
-import { loadChats } from '../live.js?v=76';
-import { icon } from '../icons.js?v=76';
+import { h, uid, toast, bus, copyText, fmtTime } from '../utils.js?v=79';
+import { api, auth } from '../api.js?v=79';
+import { modal, avatar, askText } from '../ui.js?v=79';
+import { GIFTS } from '../gifts.js?v=79';
+import { state, chatTitle } from '../state.js?v=79';
+import { go } from '../router2.js?v=79';
+import { loadChats } from '../live.js?v=79';
+import { icon } from '../icons.js?v=79';
 
 const field = (label, el) => h('div', { class: 'field' }, h('label', {}, label), el);
 
@@ -124,6 +124,16 @@ export async function joinByLink(onJoined) {
   const code = raw.trim().replace(/^.*\/join\//, '').replace(/[/?#].*$/, '');
   try {
     const info = await api('GET', '/chats/invite/' + encodeURIComponent(code));
+    const open = h('button', { class: 'btn', onclick: () => {
+      md.close();
+      const id = info.id || info.chatId || code;
+      state.previewChat = id && !state.chats.some(c => c.id === id) ? {
+        id, type: info.isChannel ? 'channel' : 'group', title: info.title || 'Чат',
+        avatarUrl: info.avatarUrl, memberCount: info.memberCount, isChannel: !!info.isChannel,
+        canWrite: false, myRole: null, preview: true
+      } : null;
+      onJoined?.(id);
+    } }, icon('eye', 18), 'Посмотреть чат');
     const ok = h('button', { class: 'btn primary', disabled: info.isMember, onclick: async () => {
       try {
         const r = await api('POST', '/chats/join-by-code', { code });
@@ -131,7 +141,9 @@ export async function joinByLink(onJoined) {
         if (r.status === 'joined') { await loadChats(); onJoined?.(r.chatId); } else toast('Заявка отправлена');
       } catch (e) { toast(e.message); }
     } }, info.isMember ? 'Вы уже участник' : info.requireApproval ? 'Подать заявку' : 'Вступить');
-    const md = modal(info.title || 'Чат', h('div', { class: 'inline' }, avatar(info.avatarUrl, info.title, 56), h('div', {}, h('div', { class: 'muted' }, `${info.isChannel ? 'Канал' : 'Группа'} · ${info.memberCount} участников`))), [ok]);
+    const md = modal(info.title || 'Чат', h('div', {},
+      h('div', { class: 'inline' }, avatar(info.avatarUrl, info.title, 56), h('div', {}, h('div', { class: 'muted' }, `${info.isChannel ? 'Канал' : 'Группа'} · ${info.memberCount} участников`))),
+      h('p', { class: 'muted small' }, 'Посмотреть чат можно без вступления. Вступление нужно только для отправки сообщений.')), [open, ok]);
   } catch (e) { toast(e.message); }
 }
 

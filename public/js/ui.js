@@ -1,7 +1,8 @@
-import { h } from './utils.js?v=76';
-import { mediaUrl } from './api.js?v=76';
-import { icon, iconButton } from './icons.js?v=76';
-import { isMilsAnon } from './anon.js?v=76';
+import { h } from './utils.js?v=79';
+import { mediaUrl, auth } from './api.js?v=79';
+import { icon, iconButton } from './icons.js?v=79';
+import { isMilsAnon, anonInk } from './anon.js?v=79';
+import { safeColor } from './sanitize.js?v=79';
 
 const ICONS = { '✚': 'plus', '＋': 'plus', '🔍': 'search', '⋮': 'more', '🗄': 'archive', '✕': 'close', '🔔': 'bell', '🔕': 'bellOff', '⏳': 'clock', '🎁': 'gift', '📊': 'poll', '↩': 'reply', '📌': 'pin', '✎': 'edit', '🗑': 'trash' };
 export const ibtn = (text, title, onclick) => ICONS[text]
@@ -11,10 +12,14 @@ export const ibtn = (text, title, onclick) => ICONS[text]
 // Маленький значок беты рядом с названием проекта.
 export const betaBadge = () => h('span', { class: 'beta', title: 'beta', 'aria-label': 'beta' }, 'β');
 
-export function avatar(url, name, size = 44) {
+export function avatar(url, name, size = 44, opts = {}) {
   const ghost = !url && isMilsAnon({ displayName: name, username: name });
   const el = h('div', { class: 'ava' + (ghost ? ' anon-ava' : ''), style: `width:${size}px;height:${size}px;font-size:${Math.round(size * 0.4)}px` },
     ghost ? icon('ghost', Math.round(size * 0.58)) : (name || '?').trim()[0]?.toUpperCase() || '?');
+  if (ghost) {
+    const color = safeColor(opts.color || (isMilsAnon(auth.data?.user) ? auth.data?.user?.bannerColor : ''));
+    if (color) { el.style.background = color; el.style.color = anonInk(color); }
+  }
   if (url) mediaUrl(url).then(u => {
     const vid = /\.(mp4|webm|mov)$/i.test(url);
     const m = vid ? h('video', { src: u, autoplay: true, loop: true, muted: true, playsinline: true }) : h('img', { src: u, alt: '' });

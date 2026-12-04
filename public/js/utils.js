@@ -1,4 +1,4 @@
-import { isUrlAttr, safeStyle, safeUrl } from './sanitize.js?v=76';
+import { isUrlAttr, safeStyle, safeUrl } from './sanitize.js?v=79';
 
 export const $ = (s, r = document) => r.querySelector(s);
 

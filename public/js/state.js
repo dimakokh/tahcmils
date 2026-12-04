@@ -1,10 +1,11 @@
-import { bus } from './utils.js?v=76';
+import { bus } from './utils.js?v=79';
 
 export const state = {
   chats: [],
   msgs: new Map(),      // chatId -> Message[] (по возрастанию seq)
   current: null,        // открытый chatId
   typing: new Map(),    // chatId -> Map(userId -> timeoutId)
+  previewChat: null,    // чат из поиска/ссылки, который ещё не в «Моих чатах»
   coins: 0
 };
 

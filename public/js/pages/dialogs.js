@@ -1,16 +1,16 @@
-import { api, auth } from '../api.js?v=76';
-import { h, fmtTime, fmtDay, uid, bus, toast, copyText } from '../utils.js?v=76';
-import { state, getMsgs, upsert, removeMsg, chatTitle, isSaved } from '../state.js?v=76';
-import { loadChats, syncChat, loadCachedChat, forgetChatCache, markRead, sendTyping, isGhost, nextPollIn, refreshNow } from '../live.js?v=76';
-import { settings, saveSettings } from '../settings.js?v=76';
-import { markLocal, localUnread, isLocalRead } from '../localread.js?v=76';
-import { go, url } from '../router2.js?v=76';
-import { icon, iconButton } from '../icons.js?v=76';
-import { avatar, contextMenu, confirmBox, modal, ibtn } from '../ui.js?v=76';
-import { renderMessage } from '../components/message.js?v=76';
-import { giftModal, pollModal, scheduleModal, scheduledModal, searchModal, pinsModal, groupInfo, newGroupModal, joinByLink } from '../components/modals.js?v=76';
-import { listArchived, deleteArchived, clearArchived, clearSpyCache, archiveClearedChat, spyMediaUrl, archiveDeleted, rememberMessage } from '../spy.js?v=76';
-import { formatText } from '../format.js?v=76';
+import { api, auth } from '../api.js?v=79';
+import { h, fmtTime, fmtDay, uid, bus, toast, copyText } from '../utils.js?v=79';
+import { state, getMsgs, upsert, removeMsg, chatTitle, isSaved } from '../state.js?v=79';
+import { loadChats, syncChat, loadCachedChat, forgetChatCache, markRead, sendTyping, isGhost, nextPollIn, refreshNow } from '../live.js?v=79';
+import { settings, saveSettings } from '../settings.js?v=79';
+import { markLocal, localUnread, isLocalRead } from '../localread.js?v=79';
+import { go, url } from '../router2.js?v=79';
+import { icon, iconButton } from '../icons.js?v=79';
+import { avatar, contextMenu, confirmBox, modal, ibtn } from '../ui.js?v=79';
+import { renderMessage } from '../components/message.js?v=79';
+import { giftModal, pollModal, scheduleModal, scheduledModal, searchModal, pinsModal, groupInfo, newGroupModal, joinByLink } from '../components/modals.js?v=79';
+import { listArchived, deleteArchived, clearArchived, clearSpyCache, archiveClearedChat, spyMediaUrl, archiveDeleted, rememberMessage } from '../spy.js?v=79';
+import { formatText } from '../format.js?v=79';
 
 const TTLS = [[0, 'выкл'], [60, '1 мин'], [3600, '1 ч'], [86400, '1 день'], [604800, '1 нед']];
 const clockTime = iso => new Date(iso).toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' });
@@ -21,8 +21,10 @@ export function mount(root, ctx) {
   let filter = '', showArchived = false, replyTo = null, editing = null, lastTyping = 0;
   const readSent = {}, opts = { silent: false, ttl: 0 };
   let spyRecords = [], spyRecordsChat = null, spyMediaUrls = new WeakMap();
-  let chatReady = false;
-  const chat = () => state.chats.find(c => c.id === state.current);
+  let chatReady = false, virtualChat = null, previewMode = false;
+  const chat = () => state.chats.find(c => c.id === state.current)
+    || (state.previewChat?.id === state.current ? state.previewChat : null)
+    || (virtualChat?.id === state.current ? virtualChat : null);
 
   // ---------- левая колонка ----------
   const ghostInfo = h('div', { class: 'ghost-info' });
@@ -118,6 +120,7 @@ export function mount(root, ctx) {
 
   // ---------- шапка ----------
   function statusText(c) {
+    if (c.missing) return 'чат недоступен';
     const typ = state.typing.get(c.id);
     if (typ && typ.size) return 'печатает…';
     if (c.type === 'dm' && c.peer) return c.peer.online ? 'в сети' : (c.peer.lastSeenHidden || !c.peer.lastSeenAt ? 'был(а) недавно' : 'был(а) ' + fmtTime(c.peer.lastSeenAt));
@@ -144,6 +147,45 @@ export function mount(root, ctx) {
     pinBar.classList.toggle('hidden', !pin);
     pinBar.replaceChildren(...(pin ? [icon('pin', 14), h('span', {}, pin.body || 'Вложение')] : []));
     pinBar.onclick = () => pinsModal(c, jump);
+  }
+
+  // Предпросмотр чата, в котором мы ещё не состоим (или который не найден).
+  // В списке поиска кнопки «Вступить» нет — решение принимается здесь.
+  function renderPreview(c, reason, allowJoin = true) {
+    previewMode = true;
+    const missing = !!c.missing;
+    const join = allowJoin ? h('button', { class: 'btn primary', onclick: async () => {
+      join.disabled = true;
+      join.textContent = 'Вступаем…';
+      try {
+        const r = await api('POST', `/chats/${c.id}/join`);
+        if (r.status === 'pending') {
+          join.textContent = 'Заявка отправлена';
+          toast('Заявка отправлена на одобрение');
+          return;
+        }
+        state.msgs.delete(c.id);
+        state.previewChat = null;
+        await loadChats();
+        await open(c.id);
+      } catch (e) {
+        toast(e.message);
+        join.disabled = false;
+        join.replaceChildren(icon('plus', 18), document.createTextNode(' Вступить'));
+      }
+    } }, icon('plus', 18), 'Вступить') : null;
+    const byLink = h('button', { class: 'btn', onclick: () => joinByLink(id => go('/web/dialogs/' + id)) }, icon('link', 18), 'По ссылке');
+    const back = h('button', { class: 'btn', onclick: () => go('/web/dialogs') }, icon('back', 18), 'К списку');
+    msgsEl.replaceChildren(h('div', { class: 'chat-preview' },
+      avatar(c.type === 'dm' ? c.peer?.avatarUrl : c.avatarUrl, chatTitle(c), 72),
+      h('h2', {}, missing ? 'Чат недоступен' : chatTitle(c)),
+      c.publicUsername && !missing ? h('div', { class: 'muted small' }, '@' + c.publicUsername) : null,
+      c.description ? h('p', { class: 'preview-desc' }, c.description) : null,
+      missing ? null : h('div', { class: 'chips' },
+        h('span', { class: 'chip' }, c.type === 'channel' || c.isChannel ? 'Канал' : 'Группа'),
+        c.memberCount ? h('span', { class: 'chip' }, c.memberCount + ' участников') : null),
+      h('p', { class: 'muted' }, reason),
+      h('div', { class: 'preview-actions' }, join, byLink, back)));
   }
 
   async function openSpyArchive() {
@@ -322,6 +364,7 @@ export function mount(root, ctx) {
   }
 
   function renderMsgs(forceBottom = false, relayout = true) {
+    if (previewMode) return;
     const c = chat(); if (!c) return;
     if (!chatReady) { msgsEl.replaceChildren(h('div', { class: 'sys' }, 'Загрузка переписки…')); return; }
     const snap = captureScroll();
@@ -604,9 +647,24 @@ export function mount(root, ctx) {
 
   // ---------- открытие ----------
   async function open(id) {
-    state.current = id || null; editing = null; replyTo = null; renderNote();
+    state.current = id || null; editing = null; replyTo = null; virtualChat = null; previewMode = false; renderNote();
+    if (state.previewChat && state.previewChat.id !== id) state.previewChat = null;
     renderList(); renderHead();
     if (!id) { chatReady = true; renderMsgs(); return; }
+
+    // Прямой переход по ID, которого нет в списке чатов: показываем
+    // понятный экран вместо пустого «выберите диалог».
+    if (!state.chats.some(c => c.id === id) && state.previewChat?.id !== id) {
+      virtualChat = {
+        id, type: 'group', title: 'Неизвестный чат', canWrite: false,
+        myRole: null, preview: true, missing: true
+      };
+      renderList(); renderHead();
+      chatReady = true;
+      renderPreview(virtualChat, 'Чат не найден или доступен только участникам. Если у вас есть ссылка-приглашение, откройте её ниже.', false);
+      return;
+    }
+
     chatReady = false;
     msgsEl.replaceChildren(h('div', { class: 'sys' }, 'Загрузка переписки…'));
     if (settings.spy) loadSpyRecords(id);
@@ -618,9 +676,20 @@ export function mount(root, ctx) {
     syncing++; renderSyncing();
     try { await syncChat(id); if (state.current === id) renderMsgs(true); }
     catch (e) {
-      console.error('open dialog', id, e);
-      if (state.current === id && !getMsgs(id).length) msgsEl.replaceChildren(h('div', { class: 'sys' }, `Не удалось загрузить: ${e.code || e.status || ''} ${e.message}`));
-      toast(e.message);
+      const c = chat();
+      const noAccess = state.current === id && c && (e.status === 403 || e.status === 404 || e.code === 'NOT_MEMBER' || e.code === 'FORBIDDEN' || e.code === 'PRIVATE');
+      if (noAccess) {
+        // Ожидаемая ситуация для превью: не сбрасываем пользователя в тост,
+        // экран уже объясняет, что нужна ссылка-приглашение или вступление.
+        console.warn('open dialog: no access', id, e.code || e.status);
+        renderPreview(c, 'Сообщения доступны только участникам. Вступите в чат, чтобы читать и писать.');
+      } else {
+        console.error('open dialog', id, e);
+        if (state.current === id && !getMsgs(id).length) {
+          msgsEl.replaceChildren(h('div', { class: 'sys' }, `Не удалось загрузить: ${e.code || e.status || ''} ${e.message}`));
+        }
+        toast(e.message);
+      }
     }
     finally { syncing--; renderSyncing(); }
   }
@@ -648,6 +717,6 @@ export function mount(root, ctx) {
 
   return {
     update(c) { open(c.params.id); },
-    destroy() { offs.forEach(f => f()); clearInterval(t); document.removeEventListener('visibilitychange', onVis); document.body.classList.remove('dlg-open'); state.current = null; }
+    destroy() { offs.forEach(f => f()); clearInterval(t); document.removeEventListener('visibilitychange', onVis); document.body.classList.remove('dlg-open'); state.current = null; state.previewChat = null; }
   };
 }

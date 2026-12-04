@@ -1,20 +1,20 @@
-import { route, go, resolve, url } from './router2.js?v=76';
-import { icon, iconButton } from './icons.js?v=76';
-import { auth, api } from './api.js?v=76';
-import { bus, h } from './utils.js?v=76';
-import { state } from './state.js?v=76';
-import { settings, saveSettings, applyTheme } from './settings.js?v=76';
-import { isAddMode, sessions } from './accounts.js?v=76';
-import { openAccounts } from './accountpanel.js?v=76';
-import { avatar } from './ui.js?v=76';
-import * as live from './live.js?v=76';
-import * as login from './pages/login.js?v=76';
-import * as anon from './pages/anon.js?v=76';
-import * as dialogs from './pages/dialogs.js?v=76';
-import * as profile from './pages/profile.js?v=76';
-import * as me from './pages/me.js?v=76';
-import * as search from './pages/search.js?v=76';
-import * as settingsPage from './pages/settings.js?v=76';
+import { route, go, resolve, url } from './router2.js?v=79';
+import { icon, iconButton } from './icons.js?v=79';
+import { auth, api } from './api.js?v=79';
+import { bus, h } from './utils.js?v=79';
+import { state } from './state.js?v=79';
+import { settings, saveSettings, applyTheme } from './settings.js?v=79';
+import { isAddMode, sessions } from './accounts.js?v=79';
+import { openAccounts } from './accountpanel.js?v=79';
+import { avatar } from './ui.js?v=79';
+import * as live from './live.js?v=79';
+import * as login from './pages/login.js?v=79';
+import * as anon from './pages/anon.js?v=79';
+import * as dialogs from './pages/dialogs.js?v=79';
+import * as profile from './pages/profile.js?v=79';
+import * as me from './pages/me.js?v=79';
+import * as search from './pages/search.js?v=79';
+import * as settingsPage from './pages/settings.js?v=79';
 
 applyTheme();
 const root = document.getElementById('app');
@@ -55,7 +55,7 @@ function ensureShell() {
   shell = h('div', { class: 'shell' },
     h('nav', { class: 'rail' }, ...NAV.map(([href, ic, t]) => {
       const a = h('a', { href: url(href), 'data-link': true, 'data-nav': true, class: 'ibtn' + (href === '/web/dialogs' ? ' nav-dialogs' : ''), title: t, 'aria-label': t });
-      a.append(icon(ic, 24));
+      a.append(icon(ic, 24), h('span', { class: 'nav-label' }, t));
       return a;
     }), h('span', { class: 'grow' }), ghostBtn, spyBtn, accBtn, coinEl),
     view);

@@ -1,12 +1,13 @@
-import { api, auth, mediaUrl } from '../api.js?v=76';
-import { h, fmtTime, toast, copyText, put } from '../utils.js?v=76';
-import { avatar } from '../ui.js?v=76';
-import { giftById } from '../gifts.js?v=76';
-import { giftModal } from '../components/modals.js?v=76';
-import { go } from '../router2.js?v=76';
-import { icon } from '../icons.js?v=76';
-import { loadChats } from '../live.js?v=76';
-import { cssUrl, safeColor } from '../sanitize.js?v=76';
+import { api, auth, mediaUrl } from '../api.js?v=79';
+import { h, fmtTime, toast, copyText, put } from '../utils.js?v=79';
+import { avatar } from '../ui.js?v=79';
+import { giftById } from '../gifts.js?v=79';
+import { giftModal } from '../components/modals.js?v=79';
+import { go } from '../router2.js?v=79';
+import { icon } from '../icons.js?v=79';
+import { loadChats } from '../live.js?v=79';
+import { cssUrl, safeColor } from '../sanitize.js?v=79';
+import { isMilsAnon, anonInk } from '../anon.js?v=79';
 
 const senderCache = new Map();
 
@@ -40,6 +41,15 @@ export function mount(root, ctx) {
     const bannerColor = safeColor(u.bannerColor);
     if (bannerColor) banner.style.backgroundColor = bannerColor;
     if (u.bannerUrl) mediaUrl(u.bannerUrl).then(url => { if (url) banner.style.backgroundImage = cssUrl(url); }).catch(() => {});
+    else if (isMilsAnon(u)) {
+      // Для MilsAnon без пользовательской шапки показываем фирменный баннер
+      // цвета аватарки, чтобы профиль выглядел цельно.
+      banner.classList.add('anon-banner');
+      const bc = bannerColor || '#5b6cff';
+      banner.style.background = `linear-gradient(135deg, ${bc}, color-mix(in srgb, ${bc} 45%, #111827))`;
+      banner.append(h('div', { class: 'anon-banner-mark' }, icon('ghost', 54)), h('div', { class: 'anon-banner-name' }, 'TahcMils'));
+      banner.style.color = anonInk(bc);
+    }
     const status = u.online ? 'в сети' : (u.lastSeenHidden || !u.lastSeenAt ? 'был(а) недавно' : 'был(а) ' + fmtTime(u.lastSeenAt));
     const name = u.deleted ? 'Удалённый аккаунт' : u.displayName;
 
@@ -61,7 +71,7 @@ export function mount(root, ctx) {
 
     put(inner, 
       banner,
-      h('div', { class: 'phead' }, avatar(u.deleted ? null : u.avatarUrl, name, 88),
+      h('div', { class: 'phead' }, avatar(u.deleted ? null : u.avatarUrl, name, 88, { color: bannerColor }),
         h('div', { style: 'padding-bottom:6px' }, h('div', { class: 'pname inline' }, name, u.verified ? icon('check', 18) : null, u.supporter ? h('span', { class: 'fav' }, icon('starFilled', 18)) : null),
           h('div', { class: 'muted' }, (u.username ? '@' + u.username + ' · ' : '') + (u.deleted ? '' : status)))),
       h('div', { class: 'chips' },

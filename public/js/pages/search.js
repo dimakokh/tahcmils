@@ -1,27 +1,37 @@
-import { api } from '../api.js?v=76';
-import { h, toast, put } from '../utils.js?v=76';
-import { avatar } from '../ui.js?v=76';
-import { go } from '../router2.js?v=76';
-import { loadChats } from '../live.js?v=76';
-import { newGroupModal, joinByLink } from '../components/modals.js?v=76';
-import { icon } from '../icons.js?v=76';
+import { api } from '../api.js?v=79';
+import { h, toast, put } from '../utils.js?v=79';
+import { avatar } from '../ui.js?v=79';
+import { go } from '../router2.js?v=79';
+import { state } from '../state.js?v=79';
+import { newGroupModal, joinByLink } from '../components/modals.js?v=79';
+import { icon } from '../icons.js?v=79';
 
 export function mount(root) {
   const res = h('div', {});
   const q = h('input', { class: 'full', placeholder: 'Ник или имя, @ можно', autofocus: true });
   root.append(h('div', { class: 'page' }, h('div', { class: 'page-in' },
     h('h2', {}, 'Поиск'), q,
+    h('p', { class: 'muted small' }, 'Откройте чат, чтобы посмотреть сообщения. Вступать не обязательно — это можно сделать уже внутри чата.'),
     h('div', { class: 'inline', style: 'margin:12px 0' },
       h('button', { class: 'btn', onclick: () => newGroupModal(id => go('/web/dialogs/' + id)) }, icon('plus', 18), 'Создать группу'),
-      h('button', { class: 'btn', onclick: () => joinByLink(id => go('/web/dialogs/' + id)) }, icon('link', 18), 'Вступить по ссылке')),
+      h('button', { class: 'btn', onclick: () => joinByLink(id => go('/web/dialogs/' + id)) }, icon('link', 18), 'Открыть по ссылке')),
     res)));
 
-  const joinPublic = async g => {
-    try { const r = await api('POST', `/chats/${g.id}/join`); await loadChats(); r.status === 'joined' ? go('/web/dialogs/' + r.chatId) : toast('Заявка отправлена'); } catch (e) { toast(e.message); }
+  const previewChat = g => {
+    // Открываем карточку чата сразу, не добавляя его в «Мои чаты».
+    // Сообщения подтянутся с сервера; если доступ только для участников,
+    // внутри предпросмотра будет кнопка вступления.
+    state.previewChat = state.chats.some(c => c.id === g.id) ? null : {
+      id: g.id, type: g.isChannel ? 'channel' : 'group', title: g.title,
+      avatarUrl: g.avatarUrl, publicUsername: g.publicUsername, description: g.description,
+      memberCount: g.memberCount, isChannel: !!g.isChannel, canWrite: false,
+      myRole: null, unread: 0, preview: true
+    };
+    go('/web/dialogs/' + g.id);
   };
-  const groupRow = g => h('div', { class: 'li', onclick: () => joinPublic(g) }, avatar(g.avatarUrl, g.title, 40),
-    h('div', { class: 'grow' }, h('div', { class: 't' }, g.title), h('div', { class: 's' }, `${g.isChannel ? 'Канал' : 'Группа'} · ${g.memberCount} · ${g.publicUsername ? '@' + g.publicUsername : ''}`)),
-    h('span', { class: 'btn sm' }, 'Вступить'));
+  const groupRow = g => h('div', { class: 'li', onclick: () => previewChat(g) }, avatar(g.avatarUrl, g.title, 40),
+    h('div', { class: 'grow' }, h('div', { class: 't' }, g.title), h('div', { class: 's' }, `${g.isChannel ? 'Канал' : 'Группа'} · ${g.memberCount} участников${g.publicUsername ? ' · @' + g.publicUsername : ''}`)),
+    h('span', { class: 'btn sm' }, icon('chat', 16), 'Открыть'));
 
   async function run() {
     const v = q.value.trim().replace(/^@/, '');
@@ -29,6 +39,10 @@ export function mount(root) {
       if (!v) {
         const r = await api('GET', '/channels');
         put(res, h('h3', {}, 'Каталог каналов'), h('div', { class: 'list' }, r.channels.map(groupRow)));
+        return;
+      }
+      if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)) {
+        go('/web/dialogs/' + v);
         return;
       }
       const r = await api('GET', '/users/search?q=' + encodeURIComponent(v));

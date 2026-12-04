@@ -122,7 +122,7 @@ html.syncing .dlist-head b{color:var(--accent);animation:syncPulseText 1.4s ease
 .gift.on{border-color:var(--accent)}.ge{font-size:34px}.gp{font-size:12px;color:var(--muted)}
 .banner{height:140px;border-radius:20px;background:var(--surface2) center/cover}
 .phead{display:flex;gap:16px;align-items:flex-end;margin:-40px 16px 0}.phead .ava{border:4px solid var(--bg)}
-.pname{font-size:22px;font-weight:700;letter-spacing:-.3px}
+.phead>div{min-width:0}.pname{font-size:22px;font-weight:700;letter-spacing:-.3px;overflow-wrap:anywhere}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.chip{background:var(--surface);border-radius:20px;padding:3px 12px;font-size:13px}
 .gifts{display:flex;flex-wrap:wrap;gap:8px}.gi{font-size:32px;background:var(--surface);border-radius:14px;width:56px;height:56px;display:grid;place-items:center;position:relative}.gi small{position:absolute;right:3px;bottom:1px;font-size:11px;color:var(--muted)}
 .strip{display:flex;gap:8px;overflow:auto}
@@ -259,7 +259,7 @@ html,body{max-width:100%;overflow-x:hidden}
 @media(max-width:600px){
   .set-row{flex-wrap:wrap}
   .modal-back:has(.comments-modal){padding:0;align-items:stretch}
-  .comments-modal{width:100%;max-width:100%;height:100dvh;max-height:100dvh;border-radius:0}
+  .comments-modal{width:100%;max-width:100%;height:calc(100dvh / var(--z,1));max-height:calc(100dvh / var(--z,1));border-radius:0}
   .comments-modal .modal-body{flex:1;display:flex;padding:10px 14px}
   .comments-modal .comments{flex:1;min-height:0}
   .comments-modal .comments-list{flex:1;max-height:none}
@@ -321,3 +321,179 @@ html,body{max-width:100%;overflow-x:hidden}
 .anon-warn{display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.45;background:color-mix(in srgb,var(--danger) 8%,var(--surface));border:1px solid color-mix(in srgb,var(--danger) 30%,var(--line));border-radius:14px;padding:10px 12px;margin:8px 0}
 .anon-warn .ico{color:var(--danger);flex:none;margin-top:1px}
 @media(max-width:520px){.anon-hero{flex-direction:column;align-items:flex-start}.anon-card{max-width:100%}}
+
+/* MilsAnon: шапка профиля, промо в «О себе», ссылка и предупреждение */
+.banner.anon-banner{display:flex;align-items:center;justify-content:center;gap:12px;position:relative;overflow:hidden}
+.banner.anon-banner::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 25% 20%,#ffffff3d,transparent 38%),radial-gradient(circle at 80% 90%,#00000026,transparent 45%);pointer-events:none}
+.anon-banner-mark,.anon-banner-name{position:relative;z-index:1;display:flex;align-items:center}
+.anon-banner-mark .ico{filter:drop-shadow(0 4px 10px #0003)}
+.anon-banner-name{font-size:24px;font-weight:800;letter-spacing:-.5px;text-shadow:0 1px 2px #0002}
+.anon-promo{position:relative;overflow:hidden;margin:12px 0 14px;padding:14px 16px;border:1px solid color-mix(in srgb,var(--accent) 24%,var(--line));border-radius:18px;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 16%,var(--surface)),var(--surface) 70%)}
+.anon-promo::after{content:"";position:absolute;width:130px;height:130px;right:-60px;top:-70px;border-radius:50%;background:color-mix(in srgb,var(--accent) 18%,transparent);pointer-events:none}
+.anon-promo-badge{display:inline-flex;align-items:center;gap:5px;color:var(--accent);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+.anon-promo-badge .ico{width:15px;height:15px}
+.anon-promo-title{margin-top:5px;font-size:17px;font-weight:750;line-height:1.25}
+.anon-promo-text{margin:5px 0 0;color:var(--muted);font-size:14px;line-height:1.45}
+.anon-promo-perks{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.anon-promo-perks .chip{display:inline-flex;align-items:center;gap:4px;background:color-mix(in srgb,var(--bg) 55%,transparent);font-size:12px;padding:4px 9px}
+.anon-promo-perks .ico{width:14px;height:14px;color:var(--accent)}
+.profile-link{display:inline-block;max-width:100%;color:var(--accent);font-weight:600;text-decoration:underline;overflow-wrap:anywhere}
+.anon-warn-block{flex-direction:column;gap:6px;margin:10px 0}
+.anon-warn-block>div{min-width:0}
+.anon-warn-block b{display:block;margin-bottom:3px;color:var(--text)}
+.anon-warn-block p{margin:4px 0}
+.anon-warn-block .btn{align-self:flex-start;margin-top:6px}
+
+/* Предпросмотр чата без вступления */
+.chat-preview{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:100%;max-width:460px;margin:auto;padding:28px 18px;text-align:center}
+.chat-preview h2{margin:4px 0 0;font-size:22px;letter-spacing:-.3px;overflow-wrap:anywhere}
+.chat-preview .chips{justify-content:center;margin:4px 0}
+.preview-desc{max-width:100%;margin:2px 0;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text)}
+.preview-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:10px}
+
+/* Нижняя навигация: подписи только на телефоне */
+.nav-label{display:none}
+
+/* ---- Мобильный интерфейс ---- */
+@media(max-width:760px){
+  /* Крупный масштаб по умолчанию не должен превращать телефон в планшет.
+     zoom увеличивает и 100dvh, поэтому высоты делим на --z, иначе нижняя
+     навигация уезжает за экран. */
+  html[data-scale=compact]{--z:.94;zoom:.94}
+  html[data-scale=normal]{--z:1;zoom:1}
+  html[data-scale=large]{--z:1.06;zoom:1.06}
+
+  html,body,#app{height:calc(100dvh / var(--z,1))}
+  body{overscroll-behavior-y:none}
+  /* Ниже в файле есть .shell{grid-template-columns:82px 1fr} — сбрасываем
+     его, иначе на телефоне остаётся боковой рейл и контент сжимается. */
+  .shell{height:calc(100dvh / var(--z,1));grid-template-columns:1fr;grid-template-rows:1fr auto}
+  .view{height:auto;min-height:0}
+  .rail{order:2;flex-direction:row;align-items:stretch;justify-content:space-between;gap:2px;padding:3px 5px calc(3px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);border-right:0;background:var(--bg);box-shadow:0 -2px 12px #0000000d}
+  .rail .grow{display:none}
+  .rail .ibtn{flex:1 1 0;width:auto;min-width:0;max-width:56px;height:48px;padding:3px 0;border-radius:14px;background:none;display:flex;flex-direction:column;justify-content:center;gap:1px}
+  .rail .ibtn:hover{transform:none;border-radius:14px;background:var(--surface)}
+  .rail .ibtn .ico{width:22px;height:22px}
+  .rail .ibtn.on{border-radius:14px}
+  .nav-label{display:block;max-width:100%;font-size:10px;line-height:1;font-weight:500;opacity:.72;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rail .ibtn.on .nav-label{opacity:1}
+  .coin{flex-direction:column;gap:0;padding:0;font-size:14px;justify-content:center}
+  .coin .ico{width:20px;height:20px}
+  .coin small{font-size:10px;line-height:1.1}
+  body.dlg-open .rail{display:none}
+
+  .dlg{grid-template-columns:1fr;grid-template-rows:1fr;height:100%}
+  /* .dview получает inline display:flex из JS, поэтому обычное правило
+     из старого медиа-блока его не скрывает. */
+  .dlg:not(.open) .dview{display:none!important}
+  .dlg.open .dlist{display:none!important}
+  .dlist{border-right:0;height:100%}
+  .dlist-head{padding:calc(8px + env(safe-area-inset-top,0px)) 10px 2px}
+  .dlist-head b{font-size:23px}
+  .ghost-info{margin:4px 10px}
+  .search{margin:8px 10px}
+  .items{padding:0 4px calc(6px + env(safe-area-inset-bottom,0px))}
+  .item{min-height:62px;padding:9px 10px;gap:10px}
+  .ilast{font-size:13px}
+  .thead{gap:4px;padding:6px 6px;padding-top:calc(6px + env(safe-area-inset-top,0px))}
+  .thead .ibtn{width:40px;height:40px;border-radius:12px}
+  .thead .hinfo{gap:8px}
+  .ht{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hs{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .thead .ava{width:38px!important;height:38px!important;font-size:15px!important}
+  .msgs{padding:10px 10px 12px;gap:3px}
+  .bubble{max-width:88%;padding:8px 12px;border-radius:17px}
+  .bubble{padding-right:34px}
+  .day,.sys{margin:5px 0;max-width:90%;text-align:center}
+  .photo{max-height:300px;border-radius:10px}
+  .circle{width:min(200px,62vw);height:auto;aspect-ratio:1}
+  .giftcard{min-width:0;padding:12px 16px 8px}
+  .gbig{font-size:72px}
+  .composer{gap:4px;padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px));background:var(--bg)}
+  .composer textarea{max-height:110px;padding:9px 12px;border-radius:18px}
+  .composer .ibtn{width:40px;height:40px;border-radius:12px}
+  .bar-note{padding:6px 10px;font-size:12px}
+  .pinbar{padding:6px 10px}
+  .nowrite{padding:12px;font-size:14px}
+
+  .page-in{max-width:100%;padding:16px 14px calc(30px + env(safe-area-inset-bottom,0px))}
+  h2{font-size:24px}
+  .page .inline{gap:8px}
+  .page-in .inline>.btn{flex:1 1 150px;justify-content:center;min-height:42px}
+  .page-in .inline>input:not([type=checkbox]):not([type=color]){flex:1 1 100%}
+  .page-in .inline>.field{flex:1 1 100%}
+  .field{margin:10px 0}
+  .btn{min-height:40px}
+  .btn.sm{min-height:34px}
+  .banner{height:128px;border-radius:18px}
+  .phead{gap:12px;margin:-34px 12px 0}
+  .phead .ava{border-width:3px}
+  .pname{font-size:20px}
+  .chips{gap:6px}
+  .chip{font-size:12px;padding:3px 10px}
+  .gift-item{padding:12px;gap:12px}
+  .gift-item .ge{font-size:36px}
+  .strip{gap:7px}
+
+  .set-head{gap:12px;margin-bottom:14px}
+  .set-section{padding:14px 15px}
+  .set-grid{gap:10px}
+  .set-row{gap:10px;padding:10px 0}
+  .set-row>.seg,.set-row>.accent-control,.set-row>.swatches{width:100%}
+  .seg{display:flex;width:100%}
+  .seg button{flex:1;padding:8px 8px;white-space:nowrap}
+  .set-actions{width:100%}
+  .set-actions .btn{flex:1 1 100%;justify-content:center}
+  .accent-control{gap:10px}
+
+  /* place-items:center у длинной карточки MilsAnon обрезает верх и делает его
+     недоступным. Автоотступы центрируют короткую карточку, но схлопываются
+     в 0, когда содержимое выше экрана, — тогда страница скроллится с начала. */
+  .login-wrap{height:calc(100dvh / var(--z,1));overflow:auto;display:flex;flex-direction:column;align-items:center;padding:calc(16px + env(safe-area-inset-top,0px)) 14px calc(22px + env(safe-area-inset-bottom,0px))}
+  .login-wrap>.login-card{margin-block:auto}
+  .login-card{width:100%;max-width:420px}
+  .anon-card{max-width:100%}
+  .anon-ghost{width:76px;height:76px;border-radius:22px}
+  .anon-ghost .ico{width:50px;height:50px}
+  .anon-hero{gap:12px}
+  .anon-perk{font-size:13px;padding:10px}
+  .anon-log{max-height:120px}
+  .recovery-code{font-size:14px;padding:10px}
+
+  .modal-back{align-items:flex-end;padding:0}
+  .modal{width:100%;max-width:100%;max-height:92dvh;border-radius:22px 22px 0 0;box-shadow:0 -10px 40px #0004}
+  .modal-head{padding:12px 10px 0 16px}
+  .modal-body{padding:10px 16px}
+  .modal-foot{padding:10px 16px calc(12px + env(safe-area-inset-bottom,0px));flex-wrap:wrap}
+  .modal-foot .btn{flex:1;justify-content:center}
+  .modal-back:has(.comments-modal){padding:0;align-items:stretch}
+  .comments-modal{width:100%;max-width:100%;height:calc(100dvh / var(--z,1));max-height:calc(100dvh / var(--z,1));border-radius:0}
+  .comments-modal .modal-head{padding-top:calc(12px + env(safe-area-inset-top,0px))}
+  .comments-modal .modal-body{flex:1;display:flex;padding:10px 14px}
+  .comments-modal .comments{flex:1;min-height:0}
+  .comments-modal .comments-list{flex:1;max-height:none}
+  .comments-modal .modal-foot{padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px))}
+
+  /* Контекстное меню — снизу, как лист действий, а не где-то у края экрана. */
+  .menu{left:10px!important;right:10px!important;top:auto!important;bottom:calc(10px + env(safe-area-inset-bottom,0px))!important;width:auto!important;min-width:0;max-height:72dvh;overflow:auto;border-radius:18px;padding:8px;box-shadow:0 -8px 36px #0004}
+  .menu-item{padding:12px 14px;font-size:15px}
+  .menu-row{padding:4px}
+  .menu-row button{font-size:24px;padding:5px 8px}
+
+  #toast{bottom:calc(72px + env(safe-area-inset-bottom,0px));max-width:calc(100vw - 28px);text-align:center}
+  .chat-preview{padding:22px 14px}
+  .chat-preview h2{font-size:21px}
+  .preview-actions{width:100%}
+  .preview-actions .btn{flex:1 1 100%;justify-content:center}
+}
+
+@media(max-width:420px){
+  .dlist-head .ibtn,.thead .ibtn{width:38px;height:38px}
+  .rail .ibtn{height:46px}
+  .nav-label{font-size:9px}
+  .bubble{max-width:92%}
+  .phead{display:grid;grid-template-columns:auto 1fr;align-items:end}
+  .set-section{padding:13px 13px}
+  .anon-hero{flex-direction:column;align-items:flex-start}
+  .chat-preview{padding:18px 10px}
+}

@@ -1,10 +1,10 @@
-import { api, auth } from '../api.js?v=76';
-import { CONFIG } from '../config.js?v=76';
-import { h, put, bus, copyText } from '../utils.js?v=76';
-import { icon } from '../icons.js?v=76';
-import { betaBadge } from '../ui.js?v=76';
-import { endAddAccount, isAddMode } from '../accounts.js?v=76';
-import { go, url } from '../router2.js?v=76';
+import { api, auth } from '../api.js?v=79';
+import { CONFIG } from '../config.js?v=79';
+import { h, put, bus, copyText } from '../utils.js?v=79';
+import { icon } from '../icons.js?v=79';
+import { betaBadge } from '../ui.js?v=79';
+import { endAddAccount, isAddMode } from '../accounts.js?v=79';
+import { go, url } from '../router2.js?v=79';
 
 export function mount(root) {
   let username = '', loginToken = null;

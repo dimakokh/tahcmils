@@ -1,7 +1,7 @@
-import { CONFIG } from './config.js?v=76';
+import { CONFIG } from './config.js?v=79';
 
 export const ANON_NAME = 'MilsAnon';
-export const ANON_WARNING = 'Не рекомендуем менять ник, пожалуйста — это послужит продвижением проекта. Можете, но не делайте основой: потерял доступ к почте — аккаунт входу не подлежит. Тогда ну всё, мы её вроде не вернём уже.';
+export const ANON_WARNING = 'Этот аккаунт анонимный. Смена ника или данных профиля уменьшит узнаваемость MilsAnon и может запутать людей. Главное: почта временная — если потеряете доступ к ней, восстановить вход будет нельзя.';
 
 const norm = v => String(v || '').trim().toLowerCase();
 
@@ -34,6 +34,40 @@ export function anonUsername() {
   try { crypto.getRandomValues(bytes); }
   catch { for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256); }
   return 'MilsAnon_' + Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+}
+
+function randByte() {
+  try { const b = new Uint8Array(1); crypto.getRandomValues(b); return b[0]; }
+  catch { return Math.floor(Math.random() * 256); }
+}
+
+export function anonColor() {
+  // Яркий, но не кислотный цвет для аватара/баннера.
+  const hue = Math.floor((randByte() / 255) * 360);
+  const sat = 58 + Math.floor((randByte() / 255) * 18); // 58-76
+  const light = 42 + Math.floor((randByte() / 255) * 12); // 42-54
+  const c = (1 - Math.abs(2 * light / 100 - 1)) * (sat / 100);
+  const x = c * (1 - Math.abs(((hue / 60) % 2) - 1));
+  const m = light / 100 - c / 2;
+  let r = 0, g = 0, b = 0;
+  if (hue < 60) [r, g, b] = [c, x, 0];
+  else if (hue < 120) [r, g, b] = [x, c, 0];
+  else if (hue < 180) [r, g, b] = [0, c, x];
+  else if (hue < 240) [r, g, b] = [0, x, c];
+  else if (hue < 300) [r, g, b] = [x, 0, c];
+  else [r, g, b] = [c, 0, x];
+  const hex = n => Math.round((n + m) * 255).toString(16).padStart(2, '0');
+  return `#${hex(r)}${hex(g)}${hex(b)}`;
+}
+
+export function anonInk(color) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(color || '').trim());
+  if (!m) return '#ffffff';
+  const n = parseInt(m[1], 16);
+  const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  // Относительная яркость: белый призрак на тёмном фоне, чёрный на светлом.
+  const yiq = (r * 299 + g * 587 + b * 114) / 1000;
+  return yiq >= 150 ? '#111318' : '#ffffff';
 }
 
 export async function anonFetch(path, body) {

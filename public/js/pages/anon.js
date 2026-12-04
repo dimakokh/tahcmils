@@ -1,11 +1,11 @@
-import { api, auth } from '../api.js?v=76';
-import { CONFIG } from '../config.js?v=76';
-import { h, put, bus, copyText } from '../utils.js?v=76';
-import { icon } from '../icons.js?v=76';
-import { betaBadge } from '../ui.js?v=76';
-import { endAddAccount, isAddMode } from '../accounts.js?v=76';
-import { go, url } from '../router2.js?v=76';
-import { anonFetch, anonUsername, anonLog, ANON_NAME } from '../anon.js?v=76';
+import { api, auth } from '../api.js?v=79';
+import { CONFIG } from '../config.js?v=79';
+import { h, put, bus, copyText } from '../utils.js?v=79';
+import { icon } from '../icons.js?v=79';
+import { betaBadge } from '../ui.js?v=79';
+import { endAddAccount, isAddMode } from '../accounts.js?v=79';
+import { go, url } from '../router2.js?v=79';
+import { anonFetch, anonUsername, anonColor, anonLog, ANON_NAME } from '../anon.js?v=79';
 
 const PERKS = [
   ['ghost', 'Аватар-призрак и ник MilsAnon — узнаваемо и не похоже на личный аккаунт.'],
@@ -77,10 +77,20 @@ export function mount(root) {
     bus.emit('login');
   };
 
-  const finish = (r, created) => {
+  const finish = async (r, created) => {
     endAddAccount();
     dropMail();
     auth.set({ accessToken: r.accessToken, refreshToken: r.refreshToken, deviceId: r.deviceId, user: r.user });
+    if (created) {
+      try {
+        const bannerColor = anonColor();
+        const u = await api('PATCH', '/profile', { bannerColor });
+        auth.set({ ...auth.data, user: { ...auth.data.user, ...u, bannerColor: u?.bannerColor || bannerColor } });
+        anonLog('profile color', u?.bannerColor || bannerColor);
+      } catch (e) {
+        anonLog('profile color skip', e.message || e);
+      }
+    }
     stepDone(typeof r.recoveryCode === 'string' ? r.recoveryCode : '', created);
   };
 
@@ -98,7 +108,8 @@ export function mount(root) {
       err,
       loading,
       logBox);
-    box.querySelector('input, button.anon-cta')?.focus();
+    box.querySelector('input')?.focus({ preventScroll: true });
+    if (box.parentElement) box.parentElement.scrollTop = 0;
   }
 
   const intro = () => render(
