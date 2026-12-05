@@ -1,13 +1,13 @@
-import { api, auth, mediaUrl } from '../api.js?v=86';
-import { h, fmtTime, toast, copyText, put } from '../utils.js?v=86';
-import { avatar } from '../ui.js?v=86';
-import { giftById } from '../gifts.js?v=86';
-import { giftModal } from '../components/modals.js?v=86';
-import { go } from '../router2.js?v=86';
-import { icon } from '../icons.js?v=86';
-import { loadChats } from '../live.js?v=86';
-import { cssUrl, safeColor } from '../sanitize.js?v=86';
-import { isMilsAnon, anonInk } from '../anon.js?v=86';
+import { api, auth, mediaUrl } from '../api.js?v=87';
+import { h, fmtTime, toast, copyText, put } from '../utils.js?v=87';
+import { avatar } from '../ui.js?v=87';
+import { giftById } from '../gifts.js?v=87';
+import { giftModal } from '../components/modals.js?v=87';
+import { go } from '../router2.js?v=87';
+import { icon } from '../icons.js?v=87';
+import { loadChats } from '../live.js?v=87';
+import { cssUrl, safeColor } from '../sanitize.js?v=87';
+import { isMilsAnon, anonInk } from '../anon.js?v=87';
 
 const senderCache = new Map();
 

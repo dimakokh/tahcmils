@@ -1,14 +1,14 @@
-import { api, auth } from '../api.js?v=86';
-import { CONFIG } from '../config.js?v=86';
-import { h, put, bus, copyText, setAnonEditCookie } from '../utils.js?v=86';
-import { icon } from '../icons.js?v=86';
-import { betaBadge } from '../ui.js?v=86';
-import { endAddAccount, isAddMode } from '../accounts.js?v=86';
-import { go, url } from '../router2.js?v=86';
-import { anonFetch, anonUsername, anonLog, ANON_NAME } from '../anon.js?v=86';
-import { settings } from '../settings.js?v=86';
-import { anonPalette } from '../anon-assets.js?v=86';
-import { applyAnonLock } from '../anon-lock.js?v=86';
+import { api, auth } from '../api.js?v=87';
+import { CONFIG } from '../config.js?v=87';
+import { h, put, bus, copyText, setAnonEditCookie } from '../utils.js?v=87';
+import { icon } from '../icons.js?v=87';
+import { betaBadge } from '../ui.js?v=87';
+import { endAddAccount, isAddMode } from '../accounts.js?v=87';
+import { go, url } from '../router2.js?v=87';
+import { anonFetch, anonUsername, anonLog, ANON_NAME } from '../anon.js?v=87';
+import { settings } from '../settings.js?v=87';
+import { anonPalette } from '../anon-assets.js?v=87';
+import { applyAnonLock } from '../anon-lock.js?v=87';
 
 const PERKS = [
   ['ghost', 'Аватар-призрак и ник MilsAnon — узнаваемо и не похоже на личный аккаунт.'],

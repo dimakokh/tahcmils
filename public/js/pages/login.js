@@ -1,10 +1,10 @@
-import { api, auth } from '../api.js?v=86';
-import { CONFIG } from '../config.js?v=86';
-import { h, put, bus, copyText } from '../utils.js?v=86';
-import { icon } from '../icons.js?v=86';
-import { betaBadge } from '../ui.js?v=86';
-import { endAddAccount, isAddMode } from '../accounts.js?v=86';
-import { go, url } from '../router2.js?v=86';
+import { api, auth } from '../api.js?v=87';
+import { CONFIG } from '../config.js?v=87';
+import { h, put, bus, copyText, toast } from '../utils.js?v=87';
+import { icon } from '../icons.js?v=87';
+import { betaBadge } from '../ui.js?v=87';
+import { endAddAccount, isAddMode } from '../accounts.js?v=87';
+import { go, url } from '../router2.js?v=87';
 
 export function mount(root) {
   let username = '', loginToken = null;
@@ -29,12 +29,23 @@ export function mount(root) {
     goChats(wasSignedIn);
   };
   const cancel = () => { endAddAccount(); go('/web/dialogs', true); };
+  // Поля сервера перерисовываются вместе с шагом входа. Перед каждым
+  // запросом забираем из них актуальные адреса, даже если change не успел
+  // сработать (например, при отправке по Enter).
+  let applyServerSettings = () => {};
+
   const run = async fn => {
     if (busy) return;
     busy = true;
     err.textContent = '';
+    applyServerSettings();
     try { await fn(); }
-    catch (e) { err.textContent = e.message + (e.retryAfter ? ` (подождите ${e.retryAfter} с)` : ''); }
+    catch (e) {
+      const msg = /failed to fetch|networkerror|load failed|network request failed/i.test(e.message || '')
+        ? 'Сервер недоступен. Проверьте адрес API и соединение.'
+        : e.message;
+      err.textContent = msg + (e.retryAfter ? ` (подождите ${e.retryAfter} с)` : '');
+    }
     finally { busy = false; }
   };
 
@@ -51,14 +62,54 @@ export function mount(root) {
     inp.addEventListener('keydown', e => { if (e.key === 'Enter') btn.click(); });
     return [inp, btn];
   }
-  const apiBox = () => { const i = h('input', { value: CONFIG.API, placeholder: '/api или https://….workers.dev', onchange: e => { CONFIG.API = e.target.value || ''; } });
-    return h('details', { class: 'muted small' }, h('summary', {}, 'Настройки сервера (API)'), i, h('div', {}, 'Сейчас: ' + CONFIG.API)); };
+  const serverBox = () => {
+    const primary = h('input', { class: 'full', value: CONFIG.API, placeholder: '/api или https://…/api', inputmode: 'url', autocomplete: 'off', spellcheck: 'false' });
+    const mirrors = h('textarea', { class: 'full', rows: 2, placeholder: 'https://…/api — по одному в строке', autocomplete: 'off', spellcheck: 'false' });
+    mirrors.value = CONFIG.API_MIRRORS.join('\n');
+    const fallback = h('input', { type: 'checkbox', checked: CONFIG.API_FALLBACK });
+    const status = h('div', { class: 'muted small' });
+
+    const apply = () => {
+      CONFIG.API = primary.value.trim();
+      primary.value = CONFIG.API;
+      CONFIG.API_MIRRORS = mirrors.value.split(/[\s,]+/).map(s => s.trim()).filter(Boolean);
+      mirrors.value = CONFIG.API_MIRRORS.join('\n');
+      CONFIG.API_FALLBACK = fallback.checked;
+      status.textContent = 'Запросы пойдут на: ' + CONFIG.API_LIST.join(' → ');
+    };
+    const save = () => { apply(); toast('Сервер сохранён'); };
+    primary.addEventListener('change', save);
+    mirrors.addEventListener('change', save);
+    fallback.addEventListener('change', save);
+
+    const reset = h('button', { class: 'btn sm', type: 'button', onclick: () => {
+      CONFIG.API = '';
+      CONFIG.API_MIRRORS = [];
+      CONFIG.API_FALLBACK = true;
+      primary.value = CONFIG.API;
+      mirrors.value = CONFIG.API_MIRRORS.join('\n');
+      fallback.checked = true;
+      apply();
+      toast('Адреса серверов сброшены');
+    } }, icon('refresh', 16), 'Сбросить');
+
+    applyServerSettings = apply;
+    apply();
+    return h('details', { class: 'server-box muted small' },
+      h('summary', {}, icon('server', 16), ' Свой сервер (API)'),
+      h('p', {}, 'Если не доверяете публичным прокси, укажите свой сервер SlimChat или Node-прокси. Логин и пароль уходят только на адреса, которые выбраны ниже.'),
+      h('div', { class: 'field' }, h('label', {}, 'Основной сервер'), primary),
+      h('div', { class: 'field' }, h('label', {}, 'Резервные серверы'), mirrors),
+      h('label', { class: 'switch' }, fallback, ' Переключаться на резервные при ошибках'),
+      status,
+      reset);
+  };
   const backToLogin = () => h('button', { class: 'btn', onclick: () => { err.textContent = ''; stepName(); } }, icon('back', 18), 'Назад ко входу');
   function render(...kids) {
     put(box,
       h('div', { class: 'logo inline' }, icon('ghost', 28), 'TahcMils'),
       adding && !done ? h('p', { class: 'muted small', style: 'margin:0' }, 'Новая сессия появится в списке аккаунтов') : null,
-      ...kids, err, apiBox(),
+      ...kids, err, serverBox(),
       adding && !done ? h('button', { class: 'btn', onclick: cancel }, icon('back', 18), 'Назад к аккаунту') : null);
     box.querySelector('input')?.focus();
   }

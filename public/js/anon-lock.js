@@ -2,9 +2,9 @@
 // Пока редактирование профиля заблокировано, держим фирменные аватар и
 // баннер, анонимную приватность и чистую историю аватарок (только текущая).
 // Для обычных аккаунтов модуль не делает ничего.
-import { api } from './api.js?v=86';
-import { isMilsAnon } from './anon.js?v=86';
-import { ensureAnonAssets, sameAnonAsset } from './anon-assets.js?v=86';
+import { api } from './api.js?v=87';
+import { isMilsAnon } from './anon.js?v=87';
+import { ensureAnonAssets, sameAnonAsset } from './anon-assets.js?v=87';
 
 // Всё скрыто, кроме фото профиля и «О себе»: там фирменное оформление
 // TahcMils, которое должно оставаться видимым.

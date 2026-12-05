@@ -4,8 +4,8 @@
 //
 // Рисуем тот же SVG-призрак, что и на сайте (icons.js), и градиент
 // строится прямо из акцентного цвета настроек.
-import { api } from './api.js?v=86';
-import { isMilsAnon } from './anon.js?v=86';
+import { api } from './api.js?v=87';
+import { isMilsAnon } from './anon.js?v=87';
 
 const AVATAR_SIZE = 256;
 const BANNER_W = 800;

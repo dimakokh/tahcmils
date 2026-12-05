@@ -1,17 +1,35 @@
-import { safeUrl } from './sanitize.js?v=86';
+import { safeUrl } from './sanitize.js?v=87';
 
 const DEFAULT_APIS = [
   'https://tahcmils.wispbyte.app/api',
   'https://tahcmils.wispbyte.org/api',
-  'https://tahcmils.wisp.uno/api'
+  'https://tahcmils.freesrv.com/api'
 ];
 const DEFAULT_API = DEFAULT_APIS[0];
 const LEGACY_API = 'https://milschat.dimakokh999.workers.dev/api';
+const OLD_HOST = 'tahcmils.wisp.uno';
+const NEW_HOST = 'tahcmils.freesrv.com';
 const MIRRORS_KEY = 'tm_api_mirrors';
 const FALLBACK_KEY = 'tm_api_fallback';
 
+// Старый нестабильный домен заменяем на новый, даже если он уже сохранён
+// в localStorage у пользователя.
+function migrateApi(value) {
+  const v = String(value ?? '').trim();
+  if (!v) return v;
+  try {
+    const u = new URL(v, 'https://local.invalid');
+    if (u.hostname.toLowerCase() === OLD_HOST) {
+      u.protocol = 'https:';
+      u.hostname = NEW_HOST;
+      return u.toString().replace(/\/+$/, '');
+    }
+  } catch {}
+  return v.replace(/tahcmils\.wisp\.uno/gi, NEW_HOST);
+}
+
 const apiValue = v => {
-  const saved = safeUrl(String(v ?? '').trim()).replace(/\/+$/, '');
+  const saved = safeUrl(migrateApi(v)).replace(/\/+$/, '');
   const relative = saved.startsWith('/') && !saved.startsWith('//');
   return saved && (relative || /^https?:\/\//i.test(saved)) ? saved : '';
 };
